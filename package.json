@@ -1,0 +1,36 @@
+{
+  "name": "nursery-manager",
+  "version": "1.0.0",
+  "description": "Nursery Manager - offline desktop app",
+  "main": "main.js",
+  "author": "Eng. Amr Yousri",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.amryousri.nurserymanager",
+    "productName": "Nursery Manager",
+    "copyright": "Eng. Amr Yousri",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "index.html"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
