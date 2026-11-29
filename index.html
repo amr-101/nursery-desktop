@@ -34,7 +34,6 @@ a{color:var(--pr);text-decoration:none}a:hover{text-decoration:underline}
 #shell{margin-inline-start:var(--side-w);min-height:100vh;min-width:0}
 #topbar{position:sticky;top:0;z-index:30;background:var(--cd);border-block-end:1px solid var(--bd);padding:10px 22px;display:flex;gap:12px;align-items:center}
 #menu-btn{display:none}
-#demo-banner{background:var(--wn-bg);color:var(--wn);border-block-end:1px solid var(--bd);padding:8px 22px;font-size:.9rem}
 #main{padding:22px;max-width:1480px;outline:none}
 .page-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-block-end:16px}
 .page-head p{margin:2px 0 0;color:var(--mu)}
@@ -70,7 +69,7 @@ input,select,textarea{font:inherit;color:var(--tx);background:var(--cd);border:1
 input[type=checkbox],input[type=radio]{width:auto;min-height:0}
 .hint{font-size:.8rem;color:var(--mu)}.err{font-size:.84rem;color:var(--er);min-height:0}.field.invalid input,.field.invalid select,.field.invalid textarea{border-color:var(--er)}
 .checks{display:flex;gap:10px 16px;flex-wrap:wrap}.checks label{display:flex;gap:6px;align-items:center;font-weight:400}
-.filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-block-end:14px}.filterbar .field{flex:1 1 150px;max-width:260px}
+.filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-block-end:14px}
 .tabs{display:flex;gap:4px;border-block-end:1px solid var(--bd);margin-block-end:16px;flex-wrap:wrap}
 .tabs a{padding:9px 16px;border-radius:var(--r-sm) var(--r-sm) 0 0;color:var(--mu);font-weight:600;text-decoration:none}
 .tabs a[aria-current=page]{color:var(--pr);border-block-end:3px solid var(--pr)}
@@ -120,7 +119,7 @@ dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,
 @media print{
   body.printing>*:not(dialog){display:none!important}body.printing dialog{position:static;border:0;box-shadow:none;width:100%;max-height:none}
   body.printing .dlg-head,body.printing .dlg-foot{display:none}body.printing .dlg-body{max-height:none;overflow:visible}
-  #sidebar,#topbar,#demo-banner,.noprint{display:none!important}#shell{margin:0}
+  #sidebar,#topbar,.noprint{display:none!important}#shell{margin:0}
 }
   
 /* green theme + sidebar extras */
@@ -132,6 +131,8 @@ dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,
 .side-search{display:flex;justify-content:space-between;align-items:center;width:100%;background:rgba(255,255,255,.07);color:var(--side-tx);border:1px solid rgba(255,255,255,.12);border-radius:var(--r-sm);padding:8px 10px;font:inherit;cursor:pointer;margin-block-end:8px}
 .side-search kbd{font:inherit;font-size:.7rem;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:0 6px;direction:ltr}
 .side-user{display:flex;gap:10px;align-items:center;margin-block-start:auto;padding:10px;border-block-start:1px solid rgba(255,255,255,.12);color:#fff;text-decoration:none}
+.side-contact{margin-block-start:auto;padding:10px;border-radius:10px;background:rgba(255,255,255,.08);display:grid;gap:2px;font-size:.8rem;color:var(--side-tx)}.side-contact b{color:#fff;letter-spacing:.3px}.side-wa{all:unset;cursor:pointer;color:#fff;font-weight:600;padding-block:2px}.side-wa:hover{text-decoration:underline}.side-wa:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:4px}
+.side-contact+.side-user{margin-block-start:6px}
 .side-user small{display:block;color:var(--side-tx);font-size:.76rem}
 .side-user .avatar{background:#fff;color:#0b3d2a}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-danger):not(.btn-ok),:root:not([data-theme=light]) .chip[aria-pressed=true]{color:#04210f}}
@@ -145,7 +146,24 @@ dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,
 .center-card .badge{background:rgba(255,255,255,.16);color:#fff}
 .swatch{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px var(--bd)}
   .lock{position:fixed;inset:0;background:var(--bg);z-index:500;display:grid;place-items:center}.lock-box{width:min(340px,92vw);display:grid;gap:10px;text-align:center}
-  </style>
+  
+.brand-logo{width:34px;height:34px;border-radius:9px;flex:none}
+/* polish */
+select:not([multiple]){appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 12px center;padding-inline-end:34px;cursor:pointer}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--pr);box-shadow:0 0 0 3px color-mix(in srgb,var(--pr) 22%,transparent)}
+tbody tr:hover td{background:var(--pr-soft)}.nw{white-space:nowrap}
+td:not(.nw):not(.n){min-width:108px}
+.checks label{border:1px solid var(--bd);border-radius:var(--r-pill);padding:5px 14px;cursor:pointer;background:var(--cd);transition:background .15s,border-color .15s}
+.checks label:has(input:checked){background:var(--pr-soft);border-color:var(--pr);color:var(--pr);font-weight:700}
+.code-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-block-end:14px}.code-head p{margin:2px 0 0;max-width:640px}.code-name{display:inline-flex;gap:8px;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile{display:grid;gap:2px;border:1px solid var(--bd);border-radius:var(--r-md);padding:14px;background:var(--cd)}.tile small{color:var(--mu);font-weight:600}.tile b{font-size:1.15rem;color:var(--pr)}.tile-ico{font-size:1.5rem}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill{padding:6px 16px;border-radius:var(--r-pill);border:1px solid var(--bd);color:var(--mu);font-weight:600;font-size:.9rem}.pill.on{background:var(--pr-soft);border-color:var(--pr);color:var(--pr)}
+.logo-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.logo-prev{width:84px;height:84px;border-radius:var(--r-md);border:1px solid var(--bd);object-fit:contain;background:#fff}.logo-ph{display:grid;place-items:center;font-size:2rem;background:var(--pr-soft)}
+.side-logo{width:48px;height:48px;border-radius:10px;object-fit:contain;background:#fff}
+a.card:hover{border-color:var(--pr);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.filterbar .field{flex:1 1 200px;max-width:300px}
+</style>
 </head>
 <body>
   <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
@@ -156,9 +174,9 @@ dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,
       <strong id="center-name">إدارة الحضانة</strong><span class="grow"></span>
       <span id="storage-chip" class="badge b-gy"></span>
     </header>
-    <div id="demo-banner" role="note" hidden></div>
     <main id="main" tabindex="-1"><div class="loading">جارٍ التحميل…</div></main>
   </div>
+  <datalist id="relationlist"></datalist>
   <div id="toasts" aria-live="polite"></div>
   <noscript>هذا التطبيق يحتاج JavaScript.</noscript>
   <script>
@@ -379,7 +397,9 @@ Object.assign(DEFAULT_TEMPLATES, {
   holiday: 'السلام عليكم {parent}،\nنحيطكم علمًا بأن {center} ستكون في إجازة بتاريخ ____ . نراكم بعدها بإذن الله 🌸',
 });
 const DEFAULT_SETTINGS = {
-  id: 'main', schemaVersion: SCHEMA_VERSION, centerName: '', ownerName: '', phone: '', currency: 'EGP', timezone: TZ, demoMode: false, dueDay: 10, siblingPct: 0, registrationFee: 0, prorate: true, offDays: [5], holidays: [],
+  id: 'main', schemaVersion: SCHEMA_VERSION, centerName: '', ownerName: '', phone: '', currency: 'EGP', timezone: TZ, dueDay: 10, siblingPct: 0, registrationFee: 0, prorate: true, offDays: [5], holidays: [], address: '', logo: '',
+  staffRoles: ['مديرة', 'مشرفة', 'مدرّسة', 'مساعدة', 'عاملة', 'سائق', 'أخرى'],
+  relations: ['أب', 'أم', 'جد', 'جدة', 'عم', 'عمة', 'خال', 'خالة', 'أخ', 'أخت', 'سائق', 'جار'],
   expenseCategories: ['إيجار', 'مرتبات', 'وجبات', 'أدوات', 'نظافة', 'مرافق', 'أخرى'],
   paymentMethods: ['نقدي', 'فودافون كاش', 'إنستا باي', 'تحويل بنكي'],
   templates: DEFAULT_TEMPLATES,
@@ -491,11 +511,12 @@ function cell(type, v) {
 const normCols = (cols) => cols.map((c) => (Array.isArray(c) ? { key: c[0], label: c[1], type: c[2] } : c));
 function dataTable({ columns, rows, empty = 'لا توجد سجلات', pageSize = 50, footer = null, caption }) {
   const cols = normCols(columns); const wrap = h('div', {}); let page = 0; const num = (c) => ['money', 'count'].includes(c.type);
+  const nw = (c) => ['date', 'time', 'money', 'count', 'ltr'].includes(c.type) || /^(code|number|ref)$/.test(c.key || '');
   const draw = () => {
     wrap.replaceChildren(); if (!rows.length) { wrap.append(emptyBox(empty)); return; }
     const slice = rows.slice(page * pageSize, (page + 1) * pageSize);
     const head = h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col', class: num(c) ? 'n' : '' }, c.label))));
-    const body = h('tbody', {}, slice.map((r) => h('tr', {}, cols.map((c, i) => { let content = c.render ? c.render(r) : cell(c.type, r[c.key]); if (i === 0 && r.href && !c.render) content = h('a', { href: r.href }, content); return h('td', { class: num(c) ? 'n' : '' }, content); }))));
+    const body = h('tbody', {}, slice.map((r) => h('tr', {}, cols.map((c, i) => { let content = c.render ? c.render(r) : cell(c.type, r[c.key]); if (i === 0 && r.href && !c.render) content = h('a', { href: r.href }, content); return h('td', { class: `${num(c) ? 'n' : ''}${nw(c) ? ' nw' : ''}`.trim() }, content); }))));
     wrap.append(h('div', { class: 'table-wrap' }, h('table', {}, caption ? h('caption', { class: 'small muted' }, caption) : null, head, body, footer ? h('tfoot', {}, footer(cols)) : null)));
     if (rows.length > pageSize) { const pages = Math.ceil(rows.length / pageSize);
       wrap.append(h('div', { class: 'pager noprint' }, btn('السابق', () => { page--; draw(); }, 'btn-secondary btn-sm', { disabled: page === 0 }), h('span', { class: 'small' }, `صفحة ${page + 1} من ${pages} — ${rows.length} سجل`), btn('التالي', () => { page++; draw(); }, 'btn-secondary btn-sm', { disabled: page >= pages - 1 }))); }
@@ -515,7 +536,7 @@ function buildForm(fields, values = {}) {
     else if (f.type === 'custom') { const c = f.build(v); input = c.el; read = c.read; }
     else {
       const isMoney = f.type === 'money', isNum = f.type === 'number';
-      input = h('input', { id, type: isMoney || isNum ? 'text' : f.type, inputmode: isMoney ? 'decimal' : isNum ? 'numeric' : null, dir: f.ltr || ['tel', 'date', 'time'].includes(f.type) || isMoney || isNum ? 'ltr' : null, autocomplete: 'off' });
+      input = h('input', { id, list: f.list || null, type: isMoney || isNum ? 'text' : f.type, inputmode: isMoney ? 'decimal' : isNum ? 'numeric' : null, dir: f.ltr || ['tel', 'date', 'time'].includes(f.type) || isMoney || isNum ? 'ltr' : null, autocomplete: 'off' });
       input.value = isMoney && Number.isSafeInteger(v) ? toPlain(v) : v ?? ''; read = () => input.value;
     }
     const errEl = h('div', { class: 'err', id: `${id}_e`, role: 'alert' });
@@ -546,7 +567,7 @@ function pickupsField(initial = []) {
   const list = h('div', { class: 'stack' }); const fl = 'flex:1 1 140px;width:auto';
   const addRow = (p = { name: '', relation: '', phone: '' }) => {
     const name = h('input', { type: 'text', value: p.name, placeholder: 'الاسم', 'aria-label': 'اسم المصرّح له', style: fl });
-    const rel = h('input', { type: 'text', value: p.relation, placeholder: 'الصلة (جد، عم، سائق…)', 'aria-label': 'الصلة', style: fl });
+    const rel = h('input', { type: 'text', value: p.relation, placeholder: 'الصلة (جد، عم، سائق…)', 'aria-label': 'الصلة', list: 'relationlist', style: fl });
     const ph = h('input', { type: 'tel', value: p.phone, dir: 'ltr', placeholder: 'الهاتف', 'aria-label': 'الهاتف', style: fl });
     const row = h('div', { class: 'row' }, name, rel, ph, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => row.remove() }, 'حذف'));
     row._get = () => ({ name: name.value.trim(), relation: rel.value.trim(), phone: ph.value.trim() }); list.append(row);
@@ -1057,8 +1078,7 @@ async function renderDashboard(ctx) {
     const topRows = [...top.values()].sort((a, b) => b.balance - a.balance).slice(0, 6);
     root.replaceChildren(...[
       pageHead('الرئيسية', `الفترة: ${formatRange(range)} · المنطقة الزمنية: ${TZ} · آخر تحديث: ${formatDateTime(snap.loadedAt)}`, btn('تحديث', paint, 'btn-secondary')),
-      !snap.children.length && !snap.invoices.length ? h('div', { class: 'alert' }, 'النظام فارغ. ابدأ بإضافة المجموعات ثم الأطفال، أو ', h('a', { href: '#/settings' }, 'حمّل بيانات العرض التجريبية من الإعدادات'), ' لتجربة النظام.') : null,
-      ctx.settings.demoMode ? alertBox('أرقام هذه اللوحة محسوبة من بيانات عرض تجريبية وهمية (ليست بيانات حضانة حقيقية). الحساب نفسه فعلي ومختبر.', 'wn') : null,
+      !snap.children.length && !snap.invoices.length ? h('div', { class: 'alert' }, 'أهلًا بك! ابدأ من ', h('a', { href: '#/settings' }, 'الإعدادات'), ' بكتابة اسم الحضانة، ثم أضف المشرفات والمجموعات والأطفال. تفاصيل الخطوات في ', h('a', { href: '#/help' }, 'طريقة الاستخدام'), '.') : null,
       card(null, bar), ...secs,
       h('div', { class: 'grid-2', style: 'margin-block-start:16px' }, card(`التحصيل ${daysBetween(range.from, range.to) > 62 ? 'الشهري' : 'اليومي'} (ج.م)`, barChart(coll, range)), card('الحضور آخر 7 أيام', attChart)),
       h('div', { class: 'grid-2' }, card('المجموعات: الأطفال مقابل السعة', capChart), card('تنبيهات تحتاج إجراء', alerts.length ? h('ul', {}, alerts) : emptyBox('لا تنبيهات'))),
@@ -1117,7 +1137,7 @@ const childFields = (snap) => [
   { name: 'joinDate', label: 'تاريخ الالتحاق', type: 'date' }, { name: 'monthlyFee', label: 'الاشتراك الشهري (ج.م)', type: 'money', allowZero: true, hint: 'يُستخدم عند إصدار فواتير الشهر' },
   { name: 'status', label: 'الحالة', type: 'select', required: true, options: statusOpts('children') },
   { name: 'guardianName', label: 'ولي الأمر', type: 'text', required: true }, { name: 'guardianPhone', label: 'هاتف ولي الأمر (واتساب)', type: 'tel', required: true },
-  { name: 'guardianRelation', label: 'الصلة (أب، أم…)', type: 'text' }, { name: 'guardian2Name', label: 'ولي أمر ثانٍ', type: 'text' }, { name: 'guardian2Phone', label: 'هاتف ولي الأمر الثاني', type: 'tel' },
+  { name: 'guardianRelation', label: 'الصلة (أب، أم…)', type: 'text', list: 'relationlist' }, { name: 'guardian2Name', label: 'ولي أمر ثانٍ', type: 'text' }, { name: 'guardian2Phone', label: 'هاتف ولي الأمر الثاني', type: 'tel' },
   { name: 'pickups', label: 'المصرّح لهم بالاستلام (غير ولي الأمر)', type: 'custom', build: (v) => pickupsField(v || []) },
   { name: 'allergies', label: 'حساسية / أدوية', type: 'text', full: true, hint: 'تظهر كتنبيه على كارت الطفل في شاشة الوصول' },
   { name: 'health', label: 'ملاحظات صحية', type: 'textarea' }, { name: 'notes', label: 'ملاحظات عامة', type: 'textarea' }];
@@ -1190,7 +1210,7 @@ async function renderStaff(ctx) {
   const snap = await loadSnapshot(ctx.adapter);
   const rows = snap.staff.map((s) => ({ ...s, groupText: snap.groups.filter((g) => g.supervisorId === s.id).map((g) => g.name).join('، '), statusText: STATUS.staff[s.status] })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   return crudScreen(ctx, { title: 'المشرفات والعاملون', subtitle: 'بيانات فريق الحضانة ومجموعاتهم', store: 'staff', rows, formTitle: 'موظف/ة', newLabel: '+ إضافة', defaults: { status: 'active', role: 'مشرفة' },
-    notice: alertBox('مرتبات الفريق تُسجَّل كمصروف (تصنيف «مرتبات») من صفحة المصروفات؛ لا يوجد كشف مرتبات تلقائي.', 'wn'),
+    notice: alertBox('صرف المرتبات يتم من صفحة «المرتبات» (خصم الغياب تلقائي)، ويظهر الصرف كمصروف بتصنيف «مرتبات».', 'wn'),
     fields: [{ name: 'name', label: 'الاسم', type: 'text', required: true, full: true }, { name: 'phone', label: 'الهاتف', type: 'tel' }, { name: 'role', label: 'الوظيفة', type: 'select', required: true, options: STAFF_ROLES.map((r) => ({ value: r, label: r })) },
       { name: 'salary', label: 'المرتب الشهري (ج.م)', type: 'money', allowZero: true }, { name: 'hireDate', label: 'تاريخ التعيين', type: 'date' }, { name: 'status', label: 'الحالة', type: 'select', required: true, options: statusOpts('staff') }, { name: 'notes', label: 'ملاحظات', type: 'textarea' }],
     columns: [['name', 'الاسم', 'text'], ['role', 'الوظيفة', 'text'], ['phone', 'الهاتف', 'ltr'], ['groupText', 'المجموعات المسؤولة', 'text'], ['salary', 'المرتب', 'money'], ['statusText', 'الحالة', 'badge']],
@@ -1374,7 +1394,7 @@ async function showReceipt(ctx, paymentId) {
   const kv = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
   const node = h('div', { class: 'receipt' }, h('h2', {}, ctx.settings.centerName || 'الحضانة'), h('div', { class: 'row' }, h('b', {}, `إيصال تحصيل ${p.number}`), p.status === 'reversed' ? badge('معكوس') : null),
     h('dl', { class: 'kv' }, kv('التاريخ', formatDate(p.date)), kv('استلمنا من', c?.guardianName), kv('عن الطفل', c?.name), kv('وسيلة الدفع', p.method), kv('المبلغ', moneyEl(p.amount))),
-    h('div', { class: 'small' }, 'عن: ', p.credit ? `مقدّم ${formatMoney(p.credit)} ` : '', p.lines.map((l) => `${snap.byId.invoices.get(l.invoiceId)?.number} (${formatMoney(l.amount)})`).join('، ')), ctx.settings.demoMode ? h('div', { class: 'small muted' }, 'إيصال تجريبي — بيانات وهمية') : null);
+    h('div', { class: 'small' }, 'عن: ', p.credit ? `مقدّم ${formatMoney(p.credit)} ` : '', p.lines.map((l) => `${snap.byId.invoices.get(l.invoiceId)?.number} (${formatMoney(l.amount)})`).join('، ')));
   return openDialog({ title: 'إيصال', body: node, actions: [{ label: 'طباعة', keepOpen: true, onClick: () => { printDialogContent(); return false; } }, { label: 'إغلاق', kind: 'secondary', value: true }] });
 }
 async function openExpenseDialog(ctx) {
@@ -1415,20 +1435,21 @@ function receiptsTab(ctx, snap) {
 function statementTab(ctx, snap) {
   const cid = ctx.params.cid || ''; const st = cid ? childStatement(snap, cid) : { rows: [], balance: 0 };
   const picker = h('select', { 'aria-label': 'الطفل', onchange: (e) => { location.hash = `#/finance/statement/${e.target.value}`; } }, h('option', { value: '' }, '— اختر الطفل —'), childOpts(snap).map((o) => h('option', { value: o.value }, o.label))); picker.value = cid;
-  return card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'الطفل'), picker), cid ? btn('طباعة', () => window.print(), 'btn-secondary noprint') : null, cid ? btn('+ تحصيل', () => openReceiptDialog(ctx, { childId: cid })) : null),
+  return card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'الطفل'), picker), cid ? btn('تصدير PDF', () => exportPdfDoc({ title: 'كشف حساب طفل', subtitle: 'الفواتير والإيصالات بترتيب زمني مع الرصيد الجاري', meta: [`الطفل: ${nm(snap, 'children', cid)}`, `حتى ${formatDate(snap.today)}`], totals: [{ label: 'الرصيد المستحق على ولي الأمر', value: st.balance, type: 'money' }, { label: 'رصيد مقدم متاح', value: availableCredit(snap.payments, cid), type: 'money' }],
+      columns: [['date', 'التاريخ', 'date'], ['kind', 'البيان', 'text'], ['ref', 'المرجع', 'text'], ['desc', 'تفاصيل', 'text'], ['debit', 'مدين (عليه)', 'money'], ['credit', 'دائن (له)', 'money'], ['balance', 'الرصيد الجاري', 'money']], rows: st.rows, emptyText: 'لا توجد حركات لهذا الطفل', fileName: `كشف-حساب-${nm(snap, 'children', cid)}-${todayStr()}` }), 'btn-secondary noprint') : null, cid ? btn('طباعة', () => window.print(), 'btn-secondary noprint') : null, cid ? btn('+ تحصيل', () => openReceiptDialog(ctx, { childId: cid })) : null),
     cid ? [h('h3', {}, `الطفل: ${nm(snap, 'children', cid)}`), totalsRow([{ label: 'الرصيد المستحق على ولي الأمر', value: st.balance, type: 'money' }, { label: 'رصيد مقدم متاح', value: availableCredit(snap.payments, cid), type: 'money' }]), availableCredit(snap.payments, cid) > 0 ? btn('تطبيق الرصيد المقدم على الفواتير المفتوحة', async () => { try { const r = await applyCredit(ctx.adapter, { opId: newId('op'), childId: cid }); toast(r.duplicate ? 'سُجّلت من قبل' : `تم تطبيق ${formatEGP(r.amount)}`); ctx.rerender(); } catch (e) { toastError(e); } }, 'btn-secondary') : null,
       dataTable({ columns: [['date', 'التاريخ', 'date'], ['kind', 'البيان', 'text'], ['ref', 'المرجع', 'text'], ['desc', 'تفاصيل', 'text'], ['debit', 'مدين (عليه)', 'money'], ['credit', 'دائن (له)', 'money'], ['balance', 'الرصيد الجاري', 'money']], rows: st.rows, empty: 'لا توجد حركات لهذا الطفل', pageSize: 100 })] : emptyBox('اختر طفلًا لعرض كشف حسابه'));
 }
 
 async function renderArrears(ctx) {
-  const snap = await loadSnapshot(ctx.adapter); const st = (ctx.state.arr ??= { groupId: '', only: 'all' }); const host = h('div');
+  const snap = await loadSnapshot(ctx.adapter); const st = (ctx.state.arr ??= { groupId: '', only: 'all' }); const host = h('div'); let cur = [];
   const draw = () => {
     const by = new Map();
     for (const r of q.outstanding(snap, { groupId: st.groupId })) {
       const c = snap.byId.children.get(r.childId); const x = by.get(r.childId) || { c, child: r.child, group: r.group, guardian: c?.guardianName, phone: c?.guardianPhone, n: 0, balance: 0, overdueAmt: 0, late: 0, href: `#/finance/statement/${r.childId}` };
       x.n++; x.balance += r.balance; if (r.overdue) { x.overdueAmt += r.balance; x.late = Math.max(x.late, daysBetween(r.due, snap.today)); } by.set(r.childId, x);
     }
-    let rows = [...by.values()]; if (st.only === 'overdue') rows = rows.filter((x) => x.overdueAmt > 0); rows.sort((a, b) => b.overdueAmt - a.overdueAmt || b.balance - a.balance);
+    let rows = [...by.values()]; if (st.only === 'overdue') rows = rows.filter((x) => x.overdueAmt > 0); rows.sort((a, b) => b.overdueAmt - a.overdueAmt || b.balance - a.balance); cur = rows;
     host.replaceChildren(totalsRow([{ label: 'عدد الأطفال', value: rows.length }, { label: 'إجمالي المتبقي', value: sumMoney(rows.map((x) => x.balance)), type: 'money' }, { label: 'منها بعد الاستحقاق', value: sumMoney(rows.map((x) => x.overdueAmt)), type: 'money' }]),
       dataTable({ columns: [['child', 'الطفل', 'text'], ['group', 'المجموعة', 'text'], ['guardian', 'ولي الأمر', 'text'], ['phone', 'الهاتف', 'ltr'], ['n', 'فواتير', 'count'], ['balance', 'المتبقي', 'money'], ['overdueAmt', 'بعد الاستحقاق', 'money'], ['late', 'أيام التأخير', 'count'],
         { label: '', render: (x) => h('span', { class: 'row' }, btn('تحصيل', () => openReceiptDialog(ctx, { childId: x.c.id }), 'btn-sm'),
@@ -1437,7 +1458,9 @@ async function renderArrears(ctx) {
   const gsel = h('select', { 'aria-label': 'المجموعة', onchange: (e) => { st.groupId = e.target.value; draw(); } }, h('option', { value: '' }, 'كل المجموعات'), snap.groups.map((g) => h('option', { value: g.id }, groupLabel(g)))); gsel.value = st.groupId;
   const only = h('select', { 'aria-label': 'العرض', onchange: (e) => { st.only = e.target.value; draw(); } }, h('option', { value: 'all' }, 'كل من عليه متبقي'), h('option', { value: 'overdue' }, 'من تجاوز الاستحقاق فقط')); only.value = st.only;
   draw();
-  return h('div', { class: 'stack' }, pageHead('المتأخرات', `المبالغ المتبقية على أولياء الأمور حتى ${formatDate(snap.today)} — لا غرامات تأخير`), card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'المجموعة'), gsel), h('div', { class: 'field' }, h('label', {}, 'العرض'), only)), host));
+  return h('div', { class: 'stack' }, pageHead('المتأخرات', `المبالغ المتبقية على أولياء الأمور حتى ${formatDate(snap.today)} — لا غرامات تأخير`, btn('تصدير PDF', () => exportPdfDoc({ title: 'المتأخرات والمتبقي على أولياء الأمور', subtitle: 'المبالغ المتبقية حتى اليوم — لا غرامات تأخير', meta: [`حتى ${formatDate(snap.today)}`, st.groupId ? `المجموعة: ${nm(snap, 'groups', st.groupId)}` : 'كل المجموعات', st.only === 'overdue' ? 'من تجاوز الاستحقاق فقط' : 'كل من عليه متبقي'],
+      totals: [{ label: 'عدد الأطفال', value: cur.length }, { label: 'إجمالي المتبقي', value: sumMoney(cur.map((x) => x.balance)), type: 'money' }, { label: 'منها بعد الاستحقاق', value: sumMoney(cur.map((x) => x.overdueAmt)), type: 'money' }],
+      columns: [['child', 'الطفل', 'text'], ['group', 'المجموعة', 'text'], ['guardian', 'ولي الأمر', 'text'], ['phone', 'الهاتف', 'ltr'], ['n', 'فواتير', 'count'], ['balance', 'المتبقي', 'money'], ['overdueAmt', 'بعد الاستحقاق', 'money'], ['late', 'أيام التأخير', 'count']], rows: cur, emptyText: 'لا متأخرات — كل الفواتير مسدّدة' }), 'btn-secondary')), card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'المجموعة'), gsel), h('div', { class: 'field' }, h('label', {}, 'العرض'), only)), host));
 }
 
 async function renderExpenses(ctx) {
@@ -1512,11 +1535,73 @@ const REPORTS = [
       return { columns: [['label', 'الفحص', 'text'], ['result', 'النتيجة', 'badge'], ['details', 'التفاصيل', 'text']], rows, totals: [T('فحوص ناجحة', checks.filter((c) => c.ok).length), T('فحوص فاشلة', checks.filter((c) => !c.ok).length)], context: ['عند الفشل: لا يتم تعديل الأرقام المعروضة، بل تُراجع السجلات المذكورة'] };
     } },
 ];
+/* ---- PDF export: تقارير احترافية (PDF حقيقي في برنامج ويندوز، ونافذة طباعة «حفظ كـ PDF» في المتصفح) ---- */
+const pdfEsc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function pdfCell(c, r) {
+  if (c.render) { let t = ''; try { const el = c.render(r); t = (el && el.textContent != null ? el.textContent : String(el ?? '')).trim(); } catch { /* ignore */ } return { html: pdfEsc(t), cls: '' }; }
+  const v = r[c.key]; const isNum = c.type === 'money' || c.type === 'count';
+  if (v == null || v === '') return { html: isNum ? '' : '—', cls: isNum ? 'n' : 'mute' };
+  if (/^(code|number|ref)$/.test(c.key) && c.type !== 'badge') return { html: pdfEsc(String(v)), cls: 'ltr' };
+  switch (c.type) {
+    case 'money': return { html: pdfEsc(formatMoney(v)), cls: 'n' };
+    case 'count': return { html: pdfEsc(String(v)), cls: 'n' };
+    case 'date': return { html: pdfEsc(formatDate(v)), cls: 'nw' };
+    case 'time': return { html: pdfEsc(formatTime(v)), cls: 'nw' };
+    case 'ltr': return { html: pdfEsc(String(v)), cls: 'ltr' };
+    case 'badge': { const text = String(v); const tone = Object.entries(TONES).find(([, l]) => l.includes(text))?.[0] || (/مشكلة/.test(text) ? 'er' : 'gy'); return { html: `<span class="bd b-${tone}">${pdfEsc(text)}</span>`, cls: 'c' }; }
+    default: return { html: pdfEsc(String(v)), cls: '' };
+  }
+}
+const PDF_CSS = `*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;color:#1f2937;font-size:10.5pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:3px solid #166534;padding-bottom:10px}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:12px;background:#166534;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22pt;font-weight:700}
+.brand h1{margin:0;font-size:16pt;color:#14532d}img.logo{object-fit:contain;background:#fff;border:1px solid #e3e6ee;padding:2px}.brand p{margin:0;font-size:9pt;color:#5b6475}
+.rt{text-align:end;font-size:9pt;color:#5b6475;line-height:1.7}
+.ttl{margin:16px 0 2px}.ttl h2{margin:0;font-size:15pt;color:#111827}.sub{margin:2px 0 8px;color:#5b6475;font-size:9.5pt}
+.meta{margin:0 0 10px;padding:8px 12px;background:#f6f7fb;border-radius:8px;font-size:9pt;color:#4b5563;display:flex;flex-wrap:wrap;gap:4px 18px}
+.meta span::before{content:"•";color:#166534;margin-inline-end:6px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.kpi{flex:1 1 140px;border:1px solid #cfe5d7;background:#ecf7f0;border-radius:10px;padding:8px 12px;break-inside:avoid}
+.kpi span{display:block;font-size:8.5pt;color:#4b5563}.kpi b{font-size:13pt;color:#14532d}.kpi small{font-size:8.5pt;font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}thead{display:table-header-group}
+th{background:#166534;color:#fff;font-weight:600;padding:7px 8px;text-align:right;border:1px solid #166534}
+td{padding:6px 8px;border:1px solid #e3e6ee;vertical-align:top}tbody tr:nth-child(even) td{background:#f8faf9}tr{break-inside:avoid;page-break-inside:avoid}
+.n{text-align:left;direction:ltr;white-space:nowrap}th.n{text-align:left}.idx{width:30px;text-align:center;color:#6b7280}.c{text-align:center}
+.ltr{direction:ltr;text-align:right;unicode-bidi:embed;white-space:nowrap}.mute{color:#9ca3af}.nw{white-space:nowrap}
+.bd{display:inline-block;padding:1px 9px;border-radius:99px;font-size:8.5pt;font-weight:600;white-space:nowrap}
+.b-ok{background:#dcfce7;color:#15803d}.b-wn{background:#fef3c7;color:#b45309}.b-info{background:#e0f2fe;color:#0369a1}.b-er{background:#fee2e2;color:#b91c1c}.b-gy{background:#eef0f4;color:#4b5563}
+.empty{padding:28px;text-align:center;color:#6b7280;border:1px dashed #cbd5e1;border-radius:10px}
+.sign{display:flex;justify-content:space-between;gap:48px;margin-top:36px;break-inside:avoid;font-size:9.5pt;color:#374151}.sign div{flex:1;border-top:1px solid #9ca3af;padding-top:6px;text-align:center}`;
+function buildPdfHtml({ title, subtitle = '', meta = [], totals = [], columns, rows, emptyText = 'لا توجد بيانات مطابقة' }) {
+  const st = app.settings || {}; const center = st.centerName || 'الحضانة'; const cols = normCols(columns);
+  const head = `<th class="idx">م</th>${cols.map((c) => `<th class="${c.type === 'money' || c.type === 'count' ? 'n' : ''}">${pdfEsc(c.label)}</th>`).join('')}`;
+  const body = rows.map((r, i) => `<tr><td class="idx">${i + 1}</td>${cols.map((c) => { const x = pdfCell(c, r); return `<td class="${x.cls}">${x.html}</td>`; }).join('')}</tr>`).join('');
+  const kpis = totals.map((t) => `<div class="kpi"><span>${pdfEsc(t.label)}</span><b>${t.type === 'money' ? `${pdfEsc(formatMoney(t.value))} <small>ج.م</small>` : pdfEsc(String(t.value))}</b></div>`).join('');
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${pdfEsc(title)}</title><style>${PDF_CSS}</style></head><body>
+<div class="hdr"><div class="brand">${isLogo(st.logo) ? `<img class="logo" src="${st.logo}" alt="">` : `<div class="logo">${pdfEsc([...center][0] || 'ح')}</div>`}<div><h1>${pdfEsc(center)}</h1><p>${pdfEsc([st.ownerName, st.phone, st.address].filter(Boolean).join(' · ') || 'تقرير إداري')}</p></div></div>
+<div class="rt">تاريخ الإصدار: ${pdfEsc(formatDateTime(nowIso()))}<br>عدد السجلات: ${rows.length}</div></div>
+<div class="ttl"><h2>${pdfEsc(title)}</h2>${subtitle ? `<p class="sub">${pdfEsc(subtitle)}</p>` : ''}</div>
+${meta.length ? `<div class="meta">${meta.map((m) => `<span>${pdfEsc(m)}</span>`).join('')}</div>` : ''}
+${kpis ? `<div class="kpis">${kpis}</div>` : ''}
+${rows.length ? `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>` : `<div class="empty">${pdfEsc(emptyText)}</div>`}
+<div class="sign"><div>إعداد</div><div>اعتماد المدير${st.ownerName ? ` — ${pdfEsc(st.ownerName)}` : ''}</div></div></body></html>`;
+}
+async function exportPdf({ html, fileName, landscape, footerText }) {
+  if (window.nurseryDesktop?.savePdf) { const r = await window.nurseryDesktop.savePdf({ html, fileName, landscape, footerText }); if (r?.ok) toast('تم حفظ ملف PDF'); return; }
+  const fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0;bottom:0;inset-inline-end:0';
+  fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } finally { setTimeout(() => fr.remove(), 60000); } };
+  document.body.append(fr); fr.srcdoc = html; toast('اختر «حفظ كـ PDF» من نافذة الطباعة');
+}
+async function exportPdfDoc(opts) {
+  try { const cols = normCols(opts.columns); await exportPdf({ html: buildPdfHtml(opts), fileName: opts.fileName || `${opts.title}-${todayStr()}`, landscape: cols.length > 6, footerText: `${(app.settings && app.settings.centerName) || 'الحضانة'} — ${opts.title}` }); }
+  catch (e) { toastError(e); }
+}
+const REPORT_ICONS = { children: '🧒', attendance: '🕒', invoices: '🧾', collections: '💵', arrears: '⏳', expenses: '📉', summary: '📊', statement: '📄', integrity: '✅' };
 const INV_STATUS = [['open', 'مفتوحة'], ['paid', 'مسدّدة'], ['overdue', 'متأخرة']];
 async function renderReports(ctx) {
   const key = ctx.params.key;
   if (!key) return h('div', { class: 'stack' }, pageHead('التقارير', 'كل تقرير يستخدم نفس خدمات الاحتساب المستخدمة في الرئيسية، ويوضّح فترته ومعاييره'),
-    h('div', { class: 'grid-2' }, REPORTS.map((r) => h('a', { class: 'card', href: `#/reports/${r.key}`, style: 'text-decoration:none;color:inherit' }, h('h3', {}, r.title), h('p', { class: 'muted small' }, r.desc)))));
+    h('div', { class: 'grid-2' }, REPORTS.map((r) => h('a', { class: 'card', href: `#/reports/${r.key}`, style: 'text-decoration:none;color:inherit' }, h('h3', {}, `${REPORT_ICONS[r.key] || '📄'} ${r.title}`), h('p', { class: 'muted small' }, r.desc)))));
   const rep = REPORTS.find((r) => r.key === key); if (!rep) return emptyBox('التقرير غير موجود');
   const st = ((ctx.state.rep ??= {})[key] ??= { preset: 'mtd', from: '', to: '', groupId: '', childId: '', status: '', category: '', method: '', invstatus: '' });
   const root = h('div', { class: 'stack' });
@@ -1542,7 +1627,8 @@ async function renderReports(ctx) {
       const lines = [[rep.title], ...ctxLines.map((l) => [l]), [], ...out.totals.map((t) => [t.label, t.type === 'money' ? toPlain(t.value) : t.value]), [], cols.map((c) => c.label), ...out.rows.map((r) => cols.map((c) => cellv(c, r)))];
       downloadText(`${rep.key}-${todayStr()}.csv`, toCsv(lines[0], lines.slice(1)), 'text/csv');
     };
-    root.replaceChildren(pageHead(rep.title, rep.desc, h('a', { class: 'btn btn-secondary', href: '#/reports' }, 'كل التقارير'), btn('تصدير CSV', exportCsv, 'btn-secondary'), btn('طباعة', () => window.print(), 'btn-secondary')),
+    const exportPdfRep = () => { if (rep.needsChild && !st.childId) { toast('اختر الطفل أولًا', 'err'); return; } exportPdfDoc({ title: rep.title, subtitle: rep.desc, meta: ctxLines, totals: out.totals, columns: cols, rows: out.rows, fileName: `${rep.title}-${todayStr()}` }); };
+    root.replaceChildren(pageHead(rep.title, rep.desc, h('a', { class: 'btn btn-secondary', href: '#/reports' }, 'كل التقارير'), btn('تصدير PDF', exportPdfRep), btn('تصدير CSV', exportCsv, 'btn-secondary'), btn('طباعة', () => window.print(), 'btn-secondary')),
       card(null, bar, h('ul', { class: 'small muted' }, ctxLines.map((l) => h('li', {}, l))), out.totals.length ? totalsRow(out.totals) : null, rep.needsChild && !st.childId ? emptyBox('اختر الطفل') : dataTable({ columns: cols, rows: out.rows, pageSize: 100, empty: 'لا توجد بيانات مطابقة' })));
   }
   await paint(); return root;
@@ -1563,7 +1649,7 @@ async function renderMessages(ctx) {
     if (st.kind === 'arrears') kids = kids.filter((c) => balanceOf(snap, c.id) > 0); else if (st.kind === 'absent') kids = kids.filter((c) => dayStatus(snap.attToday.get(c.id)) === 'absent'); else if (st.kind === 'birthday') kids = kids.filter((c) => daysToBirthday(c.birthDate, today).days <= 7); else if (st.kind === 'late') kids = kids.filter((c) => dayStatus(snap.attToday.get(c.id)) === 'present'); else if (st.kind === 'due') kids = kids.filter((c) => dueSoon(snap, c.id, today) > 0);
     const tpl = st.kind === 'general' ? st.general : ctx.settings.templates[st.kind];
     const rows = kids.map((c) => ({ c, name: c.name, guardian: c.guardianName, phone: c.guardianPhone, extra: st.kind === 'arrears' ? balanceOf(snap, c.id) : st.kind === 'due' ? dueSoon(snap, c.id, today) : null }));
-    host.replaceChildren(st.kind === 'general' && !hasText(st.general) ? alertBox('اكتب نص الرسالة العامة أولًا. يمكنك استخدام {parent} و {child} و {center}.', 'wn') : null,
+    host.replaceChildren(st.kind === 'general' && !hasText(st.general) ? alertBox('اكتب نص الرسالة العامة أولًا. يمكنك استخدام {parent} و {child} و {center}.', 'wn') : document.createDocumentFragment(),
       dataTable({ columns: [['name', 'الطفل', 'text'], ['guardian', 'ولي الأمر', 'text'], ['phone', 'الهاتف', 'ltr'], ...(['arrears', 'due'].includes(st.kind) ? [['extra', 'المتبقي', 'money']] : []),
         { label: '', render: (r) => btn('فتح واتساب', () => { if (!hasText(tpl)) { toast('نص الرسالة فارغ', 'err'); return; } openWhatsApp(r.phone, fillTemplate(tpl, { parent: r.guardian, child: r.name, center: ctx.settings.centerName || 'الحضانة', date: formatDate(today), amount: r.extra != null ? formatMoney(r.extra) : '', age: daysToBirthday(r.c.birthDate, today).turns })); }, 'btn-secondary btn-sm') }], rows, empty: 'لا يوجد أولياء أمور مطابقون', pageSize: 50 }));
   };
@@ -1578,7 +1664,7 @@ async function renderMessages(ctx) {
 }
 
 /* =====================================================================
-   BACKUP / RESTORE and DEMO DATA
+   BACKUP / RESTORE
    ===================================================================== */
 async function exportBackup(adapter) { const data = {}, counts = {}; for (const s of STORES) { data[s] = await adapter.all(s); counts[s] = data[s].length; } return { app: 'nursery-manager', schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(), counts, data }; }
 async function previewRestore(adapter, text) {
@@ -1601,53 +1687,8 @@ async function applyRestore(adapter, preview, mode) { // merge: add only absent 
     for (const r of obj.data[s] ?? []) { const ex = existing.get(r.id); if (!ex) { await t.put(s, r); added++; } else if (s === 'counters' && r.value > ex.value) await t.put(s, r); else skipped++; } } });
   return { added, skipped };
 }
-function rng(seed) { let a = seed; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-async function seedDemo(adapter) { // 100% fictional data, produced through the real domain commands so every invariant holds
-  if ((await adapter.all('children')).length || (await adapter.all('invoices')).length) throw new Error('قاعدة البيانات تحتوي بيانات؛ لن يتم تحميل بيانات العرض فوقها.');
-  const R = rng(20261124), pick = (a) => a[Math.floor(R() * a.length)], rint = (a, b) => a + Math.floor(R() * (b - a + 1)); const today = todayStr(), nowI = nowIso();
-  const settings = await saveSettings(adapter, { centerName: 'حضانة العرض التجريبي', ownerName: 'أ/ هبة (عرض)', phone: '0000000000', demoMode: true }, 'تفعيل وضع العرض التجريبي');
-  const methods = settings.paymentMethods || DEFAULT_SETTINGS.paymentMethods;
-  const staff = []; for (const [name, role, salary] of [['أ/ هبة (عرض)', 'مديرة', 600000], ['مس سارة (عرض)', 'مشرفة', 350000], ['مس نهى (عرض)', 'مشرفة', 350000], ['مس إيمان (عرض)', 'مدرّسة', 320000], ['مس رحاب (عرض)', 'مدرّسة', 320000], ['مس شيماء (عرض)', 'مساعدة', 260000], ['عم سيد (عرض)', 'سائق', 300000]])
-    staff.push(await saveEntity(adapter, 'staff', { name, phone: `0000${2000000 + staff.length * 17}`, role, salary, hireDate: addMonths(today, -8), status: 'active', groupId: '', notes: '' }));
-  const groups = []; for (const [i, [name, mn, mx, cap, si]] of [['رضّع', 0, 1, 8, 1], ['مشي', 1, 2, 10, 2], ['تودلرز', 2, 3, 12, 3], ['تمهيدي', 3, 4, 14, 4], ['KG1', 4, 5, 15, 5]].entries())
-    groups.push(await saveEntity(adapter, 'groups', { name, minYears: mn, maxYears: mx, capacity: cap, supervisorId: staff[si].id, openTime: '07:30', closeTime: '15:00', room: `قاعة ${i + 1}`, status: 'active' }));
-  const FM = ['أحمد', 'محمد', 'عمر', 'يوسف', 'آدم', 'كريم', 'زياد', 'مالك', 'علي', 'حمزة', 'ياسين', 'تميم'], FF = ['سارة', 'نور', 'مريم', 'ليلى', 'جنى', 'سلمى', 'هنا', 'لين', 'ريم', 'فرح', 'جودي', 'ملك'];
-  const FATHER = ['سامي', 'طارق', 'هشام', 'إيهاب', 'ماجد', 'خالد', 'عادل', 'أشرف'], LAST = ['السيد', 'إبراهيم', 'حسن', 'منصور', 'فتحي', 'عيسى', 'رمضان', 'سليمان', 'شاهين', 'زكي'], FEES = [220000, 200000, 180000, 160000, 150000];
-  let idx = 0; const total = 38;
-  for (const [gi, count] of [[0, 5], [1, 7], [2, 9], [3, 9], [4, 8]]) for (let k = 0; k < count; k++, idx++) {
-    const g = groups[gi], male = R() < 0.5, father = pick(FATHER), last = pick(LAST), minD = gi === 0 ? 60 : g.minYears * 365, maxD = g.maxYears * 365 - 20;
-    await saveEntity(adapter, 'children', { name: `${pick(male ? FM : FF)} ${father} ${last}`, birthDate: addDays(today, -rint(minD, maxD)), gender: male ? 'male' : 'female', groupId: g.id, joinDate: addDays(today, -rint(10, 170)), monthlyFee: FEES[gi],
-      status: idx === total - 2 ? 'suspended' : idx === total - 1 ? 'left' : 'active', guardianName: `أ. ${father} ${last}`, guardianPhone: `0000${1000000 + idx * 13}`, guardianRelation: 'أب', guardian2Name: R() < 0.4 ? `أ. والدة ${father}` : '', guardian2Phone: '',
-      pickups: R() < 0.6 ? [{ name: `${pick(['أ. محمود', 'أ. سعاد', 'أ. عادل', 'أ. ناهد'])} (عرض)`, relation: pick(['جد', 'جدة', 'عم', 'خالة']), phone: `0000${3000000 + idx * 11}` }] : [], allergies: R() < 0.12 ? pick(['حساسية لبن', 'حساسية بيض', 'حساسية فول سوداني']) : '', health: '', notes: '' }, { confirmDuplicate: true, confirmOverCapacity: true });
-  }
-  for (const mo of [-2, -1, 0]) await generateMonthlyInvoices(adapter, { month: addMonths(today, mo).slice(0, 7), dueDay: settings.dueDay || 10 });
-  const curM = today.slice(0, 7);
-  for (const inv of (await adapter.all('invoices')).filter((i) => i.status === 'posted').sort((a, b) => a.number.localeCompare(b.number))) {
-    const cur = inv.month === curM, r = R(); if (r < (cur ? 0.5 : 0.12)) continue; const full = r > (cur ? 0.65 : 0.3); const amount = full ? inv.amount : Math.max(5000, Math.floor(inv.amount / 2 / 5000) * 5000); const date = addDays(inv.issueDate, rint(0, 9));
-    await recordPayment(adapter, { opId: newId('op'), childId: inv.childId, date: date > today ? today : date, method: pick(methods), lines: [{ invoiceId: inv.id, amount }] });
-  }
-  const exp = [['إيجار', 'مالك المبنى (عرض)', 900000, 0], ['مرتبات', 'مرتبات الفريق (عرض)', 2800000, 25], ['وجبات', 'مورد الوجبات (عرض)', 650000, 5], ['مرافق', 'شركة المرافق (عرض)', 185000, 3], ['أدوات', 'مكتبة (عرض)', 72000, 9], ['نظافة', 'شركة نظافة (عرض)', 120000, 12]];
-  for (const mo of [-2, -1, 0]) for (const [category, payee, amount, off] of exp) { const date = addDays(addMonths(today, mo), off); if (date <= today) await recordExpense(adapter, { opId: newId('op'), date, category, payee, method: pick(methods), amount }); }
-  // attendance + daily reports for the last 15 days, written in one transaction
-  const kids = await adapter.all('children'); const recs = [], reps = []; const acts = ['رسم وتلوين', 'قصة وأناشيد', 'لعب حر بالمكعبات', 'نشاط حسّي بالصلصال', 'حديقة ولعب خارجي'];
-  for (let back = 14; back >= 0; back--) {
-    const d = addDays(today, -back); if (weekday(d) === 5) continue;
-    for (const c of kids) {
-      if (c.status !== 'active' || c.joinDate > d) continue;
-      const base = { id: attId(d, c.id), date: d, childId: c.id, groupId: c.groupId, updatedAt: nowI };
-      if (R() < 0.1) { if (back > 0 || R() < 0.5) recs.push({ ...base, status: 'absent', arrivedAt: null, leftAt: null, pickedUpBy: '', pickedUpRelation: '', pickupAuthorized: null, note: pick(['مرض', 'سفر', 'ظرف عائلي', '']) }); continue; }
-      const am = rint(450, 539), lm = rint(810, 899); const arr = localToIso(d, `${pad(Math.floor(am / 60))}:${pad(am % 60)}`); if (arr > nowI) continue;
-      const lv = localToIso(d, `${pad(Math.floor(lm / 60))}:${pad(lm % 60)}`); const left = back > 0 || lv <= nowI; const who = pick([{ n: c.guardianName, r: c.guardianRelation || 'ولي الأمر' }, ...(c.pickups || []).map((p) => ({ n: p.name, r: p.relation }))]);
-      recs.push({ ...base, status: 'present', arrivedAt: arr, leftAt: left ? lv : null, pickedUpBy: left ? who.n : '', pickedUpRelation: left ? who.r : '', pickupAuthorized: left ? true : null, note: '' });
-      if (back <= 3 && R() < 0.8) { const ml = () => pick(MEAL_OPTS.slice(0, 4)); reps.push({ id: `rep|${d}|${c.id}`, childId: c.id, date: d, mood: pick(MOODS), meals: { breakfast: ml(), lunch: ml(), snack: ml() }, napMinutes: rint(30, 120), diapers: rint(1, 5), temperature: '', activities: pick(acts), notes: '', sentAt: left && R() < 0.85 ? lv : null, createdAt: nowI, updatedAt: nowI }); }
-    }
-  }
-  await adapter.tx(['attendance', 'reports', 'audit'], async (t) => { for (const r of recs) await t.put('attendance', r); for (const r of reps) await t.put('reports', r); await audit(t, 'seed', 'attendance', '-', `بيانات عرض: ${recs.length} سجل حضور، ${reps.length} تقرير يومي`); });
-  return { children: kids.length, attendance: recs.length };
-}
-
 /* =====================================================================
-   FEATURE: settings (center data, backup/restore, demo data, audit), help
+   FEATURE: settings (center data, backup/restore, audit), help
    ===================================================================== */
 /* ---- fees, credit, off-days, import, PIN, child file, staff attendance, payroll ---- */
 let OFFCFG = { days: [5], holidays: [] };
@@ -1727,13 +1768,40 @@ function openChildFile(ctx, snap, c) {
 
 /* PIN lock (screen lock only; not encryption) */
 async function sha(pin, salt) { const d = new TextEncoder().encode(`${salt}:${pin}`); if (globalThis.crypto?.subtle) return [...new Uint8Array(await crypto.subtle.digest('SHA-256', d))].map((x) => x.toString(16).padStart(2, '0')).join(''); let x = 5381; for (const c of d) x = ((x << 5) + x + c) >>> 0; return `f${x}`; }
+const PIN_RESET_CODE = '12345678'; // كود «نسيت الرقم السري» (غيّره من هنا لو حبيت)
 function lockScreen(s) {
   return new Promise((resolve) => {
-    const input = h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', 'aria-label': 'الرقم السري', style: 'text-align:center;letter-spacing:6px' }); const err = h('div', { class: 'err', role: 'alert' });
-    const go = async () => { if ((await sha(latin(input.value), s.pinSalt)) === s.pinHash) { ov.remove(); resolve(); } else { err.textContent = 'رقم سري غير صحيح'; input.value = ''; input.focus(); } };
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    const ov = h('div', { class: 'lock' }, h('div', { class: 'card lock-box' }, h('h2', {}, s.centerName || 'إدارة الحضانة'), h('p', { class: 'muted' }, 'أدخل الرقم السري للدخول'), input, err, btn('دخول', go), h('p', { class: 'small muted' }, 'نسيت الرقم؟ امسح بيانات الموقع من المتصفح ثم استعد نسخة احتياطية.')));
-    document.body.append(ov); input.focus();
+    const box = h('div', { class: 'card lock-box' }); const ov = h('div', { class: 'lock' }, box);
+    const title = h('h2', {}, s.centerName || 'إدارة الحضانة');
+    const pwd = (label) => h('input', { type: 'password', inputmode: 'numeric', autocomplete: 'off', 'aria-label': label, style: 'text-align:center;letter-spacing:6px' });
+    const show = (...kids) => { box.replaceChildren(title, ...kids.filter(Boolean)); };
+    const onEnter = (input, fn) => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') fn(); });
+    const loginMode = () => {
+      const input = pwd('الرقم السري'); const err = h('div', { class: 'err', role: 'alert' });
+      const go = async () => { if ((await sha(latin(input.value), s.pinSalt)) === s.pinHash) { ov.remove(); resolve(); } else { err.textContent = 'رقم سري غير صحيح'; input.value = ''; input.focus(); } };
+      onEnter(input, go);
+      show(h('p', { class: 'muted' }, 'أدخل الرقم السري للدخول'), input, err, btn('دخول', go), btn('نسيت الرقم السري؟', resetMode, 'btn-secondary'), h('p', { class: 'small muted' }, 'للاشتراك والدعم الفني', h('br'), h('b', {}, CONTACT_NAME), ' · ', h('bdi', { dir: 'ltr' }, CONTACT_PHONE))); input.focus();
+    };
+    const resetMode = () => {
+      const input = pwd('كود الاستعادة'); const err = h('div', { class: 'err', role: 'alert' });
+      const go = () => { if (latin(input.value.trim()) === PIN_RESET_CODE) newPinMode(); else { err.textContent = 'كود الاستعادة غير صحيح'; input.value = ''; input.focus(); } };
+      onEnter(input, go);
+      show(h('p', { class: 'muted' }, 'اكتب كود الاستعادة للمتابعة'), input, err, btn('متابعة', go), btn('رجوع', loginMode, 'btn-secondary')); input.focus();
+    };
+    const newPinMode = () => {
+      const p1 = pwd('الرقم السري الجديد'); const p2 = pwd('تأكيد الرقم السري'); const err = h('div', { class: 'err', role: 'alert' });
+      const go = async () => {
+        const p = latin(p1.value);
+        if (!/^\d{4,8}$/.test(p)) { err.textContent = 'الرقم السري من 4 إلى 8 أرقام'; p1.focus(); return; }
+        if (latin(p2.value) !== p) { err.textContent = 'الرقمان غير متطابقين'; p2.value = ''; p2.focus(); return; }
+        try { const salt = newId('s'); await saveSettings(app.adapter, { pinSalt: salt, pinHash: await sha(p, salt) }, 'استعادة الرقم السري'); await refreshShell(); }
+        catch (e) { err.textContent = 'تعذر حفظ الرقم الجديد، حاول مرة أخرى'; return; }
+        ov.remove(); resolve(); toast('تم تعيين الرقم السري الجديد');
+      };
+      onEnter(p1, () => p2.focus()); onEnter(p2, go);
+      show(h('p', { class: 'muted' }, 'اكتب رقم سري جديد (من 4 إلى 8 أرقام)'), p1, p2, err, btn('حفظ ودخول', go)); p1.focus();
+    };
+    document.body.append(ov); loginMode();
   });
 }
 function pinCard(ctx) {
@@ -1746,9 +1814,7 @@ function pinCard(ctx) {
   return [h('p', { class: 'small muted' }, 'قفل للشاشة عند فتح البرنامج. لا يشفّر البيانات، والنسخة الاحتياطية غير مقفلة. الحالة: ' + (s.pinHash ? 'مفعّل' : 'غير مفعّل')),
     h('div', { class: 'row' }, btn(s.pinHash ? 'تغيير الرقم السري' : 'تفعيل الرقم السري', setPin), s.pinHash ? btn('إلغاء القفل', rm, 'btn-secondary') : null)];
 }
-const FEE_FIELDS = [{ name: 'siblingPct', label: 'خصم الإخوة % (للطفل الثاني فأكثر بنفس هاتف ولي الأمر)', type: 'number', hint: '0 = بدون خصم' }, { name: 'registrationFee', label: 'رسوم التسجيل (ج.م)', type: 'money', allowZero: true },
-  { name: 'prorate', label: 'الشهر الأول بنسبة الأيام', type: 'select', options: [{ value: 'yes', label: 'نعم' }, { value: 'no', label: 'لا (شهر كامل)' }] }, { name: 'offDays', label: 'أيام الإجازة الأسبوعية', type: 'multiselect', options: WEEKDAYS.map((l, i) => ({ value: String(i), label: l })) },
-  { name: 'holidays', label: 'إجازات رسمية (سطر لكل إجازة: 2026-12-25 السبب)', type: 'textarea' }];
+
 
 /* staff attendance */
 const SA_ST = { present: 'حاضر', absent: 'غائب', leave: 'إجازة بإذن' };
@@ -1762,7 +1828,7 @@ async function renderStaffAtt(ctx) {
   const draw = async () => {
     const staff = (await ctx.adapter.all('staff')).filter((s) => s.status === 'active').sort((a, b) => a.name.localeCompare(b.name, 'ar')); const att = await ctx.adapter.all('staffAtt'); const day = new Map(att.filter((a) => a.date === st.date).map((a) => [a.staffId, a]));
     const set = (s, status) => async () => { try { await setStaffAtt(ctx.adapter, { staffId: s.id, date: st.date, status }); await draw(); } catch (e) { toastError(e); } }; const mon = st.date.slice(0, 7); const cnt = (s, k) => att.filter((a) => a.staffId === s.id && a.date.startsWith(mon) && a.status === k).length;
-    host.replaceChildren(isOffDay(st.date) ? alertBox('هذا اليوم إجازة؛ لا يُحتسب فيه غياب.', 'wn') : null,
+    host.replaceChildren(isOffDay(st.date) ? alertBox('هذا اليوم إجازة؛ لا يُحتسب فيه غياب.', 'wn') : document.createDocumentFragment(),
       dataTable({ columns: [['name', 'الاسم', 'text'], ['role', 'الوظيفة', 'text'], { label: 'الحالة', render: (s) => { const a = day.get(s.id); return a ? badge(SA_ST[a.status], a.status === 'present' ? 'ok' : a.status === 'absent' ? 'er' : 'info') : badge('لم يُسجَّل', 'gy'); } },
         { label: 'تسجيل', render: (s) => h('span', { class: 'row' }, btn('حضر', set(s, 'present'), 'btn-ok btn-sm'), btn('غاب', set(s, 'absent'), 'btn-secondary btn-sm'), btn('إجازة', set(s, 'leave'), 'btn-secondary btn-sm'), day.get(s.id) ? btn('مسح', set(s, ''), 'btn-ghost btn-sm') : null) }], rows: staff, empty: 'لا يوجد فريق نشط — أضفهم من «المشرفات»' }),
       card(`ملخص ${monthName(mon)}`, dataTable({ columns: [['name', 'الاسم', 'text'], ...[['present', 'حضور'], ['absent', 'غياب'], ['leave', 'إجازة']].map(([k, l]) => ({ label: l, type: 'count', render: (s) => h('bdi', { class: 'num' }, String(cnt(s, k))) }))], rows: staff })));
@@ -1836,23 +1902,141 @@ async function openRestoreDialog(ctx, file) {
       { label: 'إلغاء', kind: 'secondary', value: false }] });
 }
 
-async function renderSettings(ctx) {
-  const s = ctx.settings; const snap = await loadSnapshot(ctx.adapter); const empty = !snap.children.length && !snap.invoices.length;
-  const form = buildForm([
-    { name: 'centerName', label: 'اسم الحضانة', type: 'text', required: true }, { name: 'ownerName', label: 'اسم المسؤول / صاحب الحضانة', type: 'text' },
-    { name: 'phone', label: 'هاتف الحضانة', type: 'tel' }, { name: 'dueDay', label: 'يوم استحقاق الاشتراك من كل شهر', type: 'number', hint: 'من 1 إلى 28' },
-    { name: 'paymentMethods', label: 'وسائل الدفع (واحدة في كل سطر)', type: 'textarea' }, { name: 'expenseCategories', label: 'تصنيفات المصروفات (واحد في كل سطر)', type: 'textarea' }, ...FEE_FIELDS],
-    { ...s, paymentMethods: s.paymentMethods.join('\n'), expenseCategories: s.expenseCategories.join('\n'), offDays: (s.offDays || []).map(String), holidays: (s.holidays || []).map((x) => `${x.date} ${x.reason || ''}`.trim()).join('\n'), prorate: s.prorate === false ? 'no' : 'yes' });
-  const save = async () => {
-    const { values, errors } = form.read(); if (!hasText(values.centerName)) errors.centerName = 'اسم الحضانة مطلوب';
-    const pe = phoneErr(values.phone); if (pe) errors.phone = pe; if (values.dueDay != null && (values.dueDay < 1 || values.dueDay > 28)) errors.dueDay = 'من 1 إلى 28';
-    const pm = splitLines(values.paymentMethods), ec = splitLines(values.expenseCategories);
-    if (!pm.length) errors.paymentMethods = 'أضف وسيلة دفع واحدة على الأقل'; if (!ec.length) errors.expenseCategories = 'أضف تصنيفًا واحدًا على الأقل';
-    const hol = []; for (const ln of splitLines(values.holidays)) { const [d, ...r] = ln.split(/\s+/); if (!isDate(latin(d))) { errors.holidays = `تاريخ غير صالح: ${d} (الصيغة 2026-12-25 السبب)`; break; } hol.push({ date: latin(d), reason: r.join(' ') }); } if (values.siblingPct != null && values.siblingPct > 100) errors.siblingPct = 'من 0 إلى 100';
-    form.showErrors(errors); if (Object.keys(errors).length) return;
-    await saveSettings(ctx.adapter, { centerName: values.centerName, ownerName: values.ownerName, phone: values.phone, dueDay: values.dueDay || 10, paymentMethods: pm, expenseCategories: ec, siblingPct: values.siblingPct || 0, registrationFee: values.registrationFee || 0, prorate: values.prorate !== 'no', offDays: (values.offDays || []).map(Number), holidays: hol });
-    await ctx.refreshShell(); toast('تم حفظ الإعدادات');
+/* =====================================================================
+   FEATURE: التكويدات (القوائم والقواعد التي يعتمد عليها النظام) + إعدادات الحضانة
+   ===================================================================== */
+const APP_LOGO = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImJnIiB4MT0iMC4xIiB5MT0iMCIgeDI9IjAuOSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzFmYTQ2MyIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBiM2QyZSIvPjwvbGluZWFyR3JhZGllbnQ+PHJhZGlhbEdyYWRpZW50IGlkPSJnbG93IiBjeD0iMC4yOCIgY3k9IjAuMTUiIHI9IjAuODUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIgc3RvcC1vcGFjaXR5PSIwLjMwIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZmZmZmIiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0iYm9keSIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZmZmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q3ZjNlMiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTE2IiBmaWxsPSJ1cmwoI2JnKSIvPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTE2IiBmaWxsPSJ1cmwoI2dsb3cpIi8+PCEtLSByb29mIG9mIHRoZSBudXJzZXJ5IGhvdXNlIC0tPjxwYXRoIGQ9Ik04NCAyNDQgTDI1NiA5OCBMNDI4IDI0NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjM2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48IS0tIGhlYXJ0IChjYXJlKSAtLT48cGF0aCBkPSJNMjU2IDI0NiBDMjA4IDIxMiAyMDggMTYwIDI0MCAxNjAgQzI0OSAxNjAgMjU2IDE2NyAyNTYgMTc0IEMyNTYgMTY3IDI2MyAxNjAgMjcyIDE2MCBDMzA0IDE2MCAzMDQgMjEyIDI1NiAyNDYgWiIgZmlsbD0iI2ZiNzE4NSIvPjwhLS0gdHdvIGNoaWxkcmVuIHNpZGUgYnkgc2lkZSAtLT48Y2lyY2xlIGN4PSIxOTAiIGN5PSIzMDQiIHI9IjM4IiBmaWxsPSIjZmNkMzRkIi8+PGNpcmNsZSBjeD0iMzIyIiBjeT0iMzA0IiByPSIzOCIgZmlsbD0iI2ZkYmE3NCIvPjxwYXRoIGQ9Ik0xMjAgNDMwIEwxMjAgNDEyIEE2OCA2OCAwIDAgMSAyNTIgNDEyIEwyNTIgNDMwIFoiIGZpbGw9InVybCgjYm9keSkiLz48cGF0aCBkPSJNMjYwIDQzMCBMMjYwIDQxMiBBNjggNjggMCAwIDEgMzkyIDQxMiBMMzkyIDQzMCBaIiBmaWxsPSJ1cmwoI2JvZHkpIi8+PCEtLSBncm91bmQgLS0+PHBhdGggZD0iTTEwMCA0NTggTDQxMiA0NTgiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLW9wYWNpdHk9IjAuNSIgc3Ryb2tlLXdpZHRoPSIxMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PCEtLSBzeXN0ZW0gYmFkZ2U6IGF0dGVuZGFuY2UgY2hlY2sgLS0+PGNpcmNsZSBjeD0iNDE0IiBjeT0iOTgiIHI9IjQ2IiBmaWxsPSIjZmZmZmZmIi8+PGNpcmNsZSBjeD0iNDE0IiBjeT0iOTgiIHI9IjQ2IiBmaWxsPSJub25lIiBzdHJva2U9IiMwYjNkMmUiIHN0cm9rZS1vcGFjaXR5PSIwLjEyIiBzdHJva2Utd2lkdGg9IjQiLz48cGF0aCBkPSJNMzkyIDk5IEw0MDggMTE1IEw0MzggODAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE2YTM0YSIgc3Ryb2tlLXdpZHRoPSIxNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+IA==';
+const isLogo = (v) => typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(v);
+const fileToLogo = (file) => new Promise((res, rej) => {
+  const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => { const k = Math.min(1, 256 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/png')); };
+  img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('الملف ليس صورة صالحة')); }; img.src = url;
+});
+
+/* قوائم قابلة للتعديل: كل قائمة تعرف أين تُستخدم لحساب الاستخدام ونشر التعديل على السجلات القديمة */
+const LIST_CODES = {
+  payment: { key: 'paymentMethods', title: 'وسائل الدفع', icon: '💳', noun: 'وسيلة دفع', desc: 'تظهر عند تسجيل التحصيل والمصروفات وفي فلاتر التقارير. أول وسيلة في القائمة هي الافتراضية عند صرف المرتبات.', stores: [['payments', 'method'], ['expenses', 'method']], unit: 'عملية', min: 1 },
+  expense: { key: 'expenseCategories', title: 'تصنيفات المصروفات', icon: '🧾', noun: 'تصنيف', desc: 'تصنيف كل مصروف (إيجار، مرافق، وجبات…) لتظهر تقارير المصروفات مفصّلة.', stores: [['expenses', 'category']], unit: 'مصروف', min: 1, locked: ['مرتبات'], lockedWhy: 'تصنيف نظامي يُستخدم تلقائيًا عند صرف المرتبات' },
+  roles: { key: 'staffRoles', title: 'الوظائف', icon: '👩‍🏫', noun: 'وظيفة', desc: 'المسميات الوظيفية المتاحة عند إضافة المشرفات والعاملين.', stores: [['staff', 'role']], unit: 'موظف', min: 1 },
+  relations: { key: 'relations', title: 'صلات القرابة', icon: '👪', noun: 'صلة', desc: 'اقتراحات تظهر عند كتابة صلة ولي الأمر والمصرّح لهم بالاستلام (أب، أم، جد…).', stores: [], unit: 'طفل', min: 0, free: true },
+};
+const CODE_TABS = [['payment', 'وسائل الدفع'], ['expense', 'تصنيفات المصروفات'], ['fees', 'الرسوم والخصومات'], ['offdays', 'الإجازات والعطلات'], ['roles', 'الوظائف'], ['relations', 'صلات القرابة']];
+
+async function codeUsage(adapter, cfg, tab) {
+  const m = new Map(); const bump = (v) => { if (hasText(v)) m.set(v, (m.get(v) || 0) + 1); };
+  if (tab === 'relations') { for (const c of await adapter.all('children')) new Set([c.guardianRelation, ...(c.pickups || []).map((p) => p.relation)].filter(hasText)).forEach(bump); return m; }
+  for (const [store, field] of cfg.stores) for (const r of await adapter.all(store)) bump(r[field]);
+  return m;
+}
+async function renameCode(adapter, cfg, oldV, newV) {
+  return adapter.tx(['settings', ...new Set(cfg.stores.map((x) => x[0])), 'audit'], async (t) => {
+    const cur = (await t.get('settings', 'main')) || { ...DEFAULT_SETTINGS };
+    const list = (cur[cfg.key] || DEFAULT_SETTINGS[cfg.key]).map((x) => (x === oldV ? newV : x));
+    for (const [store, field] of cfg.stores) for (const r of await t.all(store)) if (r[field] === oldV) await t.put(store, { ...r, [field]: newV });
+    await t.put('settings', { ...cur, [cfg.key]: list, id: 'main', updatedAt: nowIso() }); await audit(t, 'update', 'settings', 'main', `تعديل ${cfg.noun}: ${oldV} ← ${newV}`);
+  });
+}
+function nameDialog({ title, label, value = '', existing = [], hint }) {
+  const f = buildForm([{ name: 'name', label, type: 'text', required: true, full: true, hint }], { name: value });
+  f.ctl.name.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.closest('dialog')?.querySelector('.dlg-foot button')?.click(); } });
+  return openDialog({ title, body: f.el, actions: [{ label: 'حفظ', onClick: ({ close }) => {
+    const v = f.read().values.name.replace(/\s+/g, ' ').trim(); const e = {};
+    if (!v) e.name = 'هذا الحقل مطلوب'; else if (v.length > 40) e.name = 'الحد الأقصى 40 حرفًا'; else if (existing.some((x) => x !== value && normalizeName(x) === normalizeName(v))) e.name = 'موجود بالفعل في القائمة';
+    f.showErrors(e); if (Object.keys(e).length) return false; close(v); return false; } }, { label: 'إلغاء', kind: 'secondary', value: null }] });
+}
+async function codeListCard(ctx, tab) {
+  const cfg = LIST_CODES[tab]; const list = [...(ctx.settings[cfg.key] || DEFAULT_SETTINGS[cfg.key] || [])]; const usage = await codeUsage(ctx.adapter, cfg, tab); const locked = (v) => (cfg.locked || []).includes(v);
+  const done = async (msg) => { await ctx.refreshShell(); toast(msg); ctx.rerender(); };
+  const add = async () => { const v = await nameDialog({ title: `إضافة ${cfg.noun}`, label: `اسم ${cfg.noun}`, existing: list }); if (!v) return; await saveSettings(ctx.adapter, { [cfg.key]: [...list, v] }, `إضافة ${cfg.noun}: ${v}`); await done('تمت الإضافة'); };
+  const edit = async (i) => { const old = list[i]; const n = usage.get(old) || 0;
+    const v = await nameDialog({ title: `تعديل ${cfg.noun}`, label: `اسم ${cfg.noun}`, value: old, existing: list, hint: n && !cfg.free ? `سيتم تحديث ${n} ${cfg.unit} مسجّلة بالاسم القديم تلقائيًا` : null }); if (!v || v === old) return;
+    if (cfg.stores.length) await renameCode(ctx.adapter, cfg, old, v); else await saveSettings(ctx.adapter, { [cfg.key]: list.map((x, j) => (j === i ? v : x)) }, `تعديل ${cfg.noun}: ${old} ← ${v}`); await done('تم التعديل'); };
+  const del = async (i) => { const v = list[i]; const n = usage.get(v) || 0;
+    if (list.length <= cfg.min) { toast(`لا يمكن حذف آخر ${cfg.noun} في القائمة`, 'err'); return; }
+    if (n && !cfg.free) { toast(`لا يمكن حذف «${v}»: مستخدم في ${n} ${cfg.unit}. عدّل الاسم بدلًا من الحذف.`, 'err'); return; }
+    if (!(await confirmDialog({ title: `حذف ${cfg.noun}`, message: `هل تريد حذف «${v}» من القائمة؟`, confirmLabel: 'حذف', danger: true }))) return;
+    await saveSettings(ctx.adapter, { [cfg.key]: list.filter((_, j) => j !== i) }, `حذف ${cfg.noun}: ${v}`); await done('تم الحذف'); };
+  const move = async (i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; const nl = [...list]; [nl[i], nl[j]] = [nl[j], nl[i]]; await saveSettings(ctx.adapter, { [cfg.key]: nl }, `ترتيب ${cfg.title}`); await ctx.refreshShell(); ctx.rerender(); };
+  const rows = list.map((v, i) => ({ v, i, n: usage.get(v) || 0 }));
+  return card(null, h('div', { class: 'code-head' }, h('div', {}, h('h2', {}, `${cfg.icon} ${cfg.title}`), h('p', { class: 'muted small' }, cfg.desc)), btn(`+ إضافة ${cfg.noun}`, add)),
+    dataTable({ columns: [{ label: '#', render: (r) => h('span', { class: 'muted num' }, String(r.i + 1)) },
+      { label: cfg.noun, render: (r) => h('span', { class: 'code-name' }, h('b', {}, r.v), locked(r.v) ? badge('نظامي', 'info') : null) },
+      { label: 'الاستخدام', render: (r) => (r.n ? badge(`${r.n} ${cfg.unit}`, 'ok') : h('span', { class: 'muted small' }, 'غير مستخدم')) },
+      { label: 'الترتيب', render: (r) => h('span', { class: 'row' }, btn('▲', () => move(r.i, -1), 'btn-secondary btn-sm', { disabled: r.i === 0, 'aria-label': 'تحريك لأعلى' }), btn('▼', () => move(r.i, 1), 'btn-secondary btn-sm', { disabled: r.i === list.length - 1, 'aria-label': 'تحريك لأسفل' })) },
+      { label: '', render: (r) => (locked(r.v) ? h('span', { class: 'muted small' }, cfg.lockedWhy) : h('span', { class: 'row' }, btn('تعديل', () => edit(r.i), 'btn-secondary btn-sm'), btn('حذف', () => del(r.i), 'btn-secondary btn-sm'))) }],
+    rows, pageSize: 200, empty: `لا توجد عناصر. اضغط «+ إضافة ${cfg.noun}» للبدء` }));
+}
+function feesCard(ctx) {
+  const s = ctx.settings;
+  const tile = (icon, label, value, hint) => h('div', { class: 'tile' }, h('span', { class: 'tile-ico', 'aria-hidden': 'true' }, icon), h('small', {}, label), h('b', {}, value), hint ? h('span', { class: 'hint' }, hint) : null);
+  const editFees = async () => {
+    const f = buildForm([{ name: 'dueDay', label: 'يوم استحقاق الاشتراك من كل شهر', type: 'number', hint: 'من 1 إلى 28' }, { name: 'siblingPct', label: 'خصم الإخوة %', type: 'number', hint: '0 = بدون خصم. يُطبَّق على الطفل الثاني فأكثر بنفس هاتف ولي الأمر' },
+      { name: 'registrationFee', label: 'رسوم التسجيل (ج.م)', type: 'money', allowZero: true, hint: 'تُملأ تلقائيًا عند الضغط على «+ رسوم تسجيل» في ملف الطفل' }, { name: 'prorate', label: 'الشهر الأول', type: 'select', options: [{ value: 'yes', label: 'بنسبة الأيام المتبقية' }, { value: 'no', label: 'شهر كامل' }] }],
+      { dueDay: s.dueDay || 10, siblingPct: s.siblingPct || 0, registrationFee: s.registrationFee || 0, prorate: s.prorate === false ? 'no' : 'yes' });
+    const ok = await openDialog({ title: 'تعديل الرسوم والخصومات', body: f.el, actions: [{ label: 'حفظ', onClick: async () => {
+      const { values, errors } = f.read(); if (values.dueDay != null && (values.dueDay < 1 || values.dueDay > 28)) errors.dueDay = 'من 1 إلى 28'; if (values.dueDay == null) errors.dueDay = 'مطلوب'; if (values.siblingPct != null && values.siblingPct > 100) errors.siblingPct = 'من 0 إلى 100';
+      f.showErrors(errors); if (Object.keys(errors).length) return false;
+      await saveSettings(ctx.adapter, { dueDay: values.dueDay, siblingPct: values.siblingPct || 0, registrationFee: values.registrationFee || 0, prorate: values.prorate !== 'no' }, 'تعديل الرسوم والخصومات'); }, }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+    if (ok) { await ctx.refreshShell(); toast('تم حفظ القواعد'); ctx.rerender(); }
   };
+  return card(null, h('div', { class: 'code-head' }, h('div', {}, h('h2', {}, '🏷️ الرسوم والخصومات'), h('p', { class: 'muted small' }, 'قواعد تُستخدم عند إصدار فواتير الشهر وحساب الاشتراكات.')), btn('تعديل القواعد', editFees)),
+    h('div', { class: 'tiles' }, tile('📅', 'يوم الاستحقاق', `يوم ${s.dueDay || 10} من كل شهر`, 'آخر موعد لسداد فاتورة الشهر'), tile('👫', 'خصم الإخوة', s.siblingPct ? `${s.siblingPct}%` : 'بدون خصم', 'للطفل الثاني فأكثر بنفس هاتف ولي الأمر'),
+      tile('📝', 'رسوم التسجيل', s.registrationFee ? formatEGP(s.registrationFee) : 'بدون رسوم', 'تُملأ تلقائيًا في فاتورة التسجيل'), tile('🗓️', 'الشهر الأول', s.prorate === false ? 'شهر كامل' : 'بنسبة الأيام', 'طريقة حساب فاتورة أول شهر للطفل الجديد')));
+}
+function offDaysCards(ctx) {
+  const s = ctx.settings; const offs = (s.offDays || []).map(Number); const today = todayStr();
+  const editDays = async () => {
+    const f = buildForm([{ name: 'days', label: 'أيام الإجازة الأسبوعية', type: 'multiselect', options: WEEKDAYS.map((l, i) => ({ value: String(i), label: l })) }], { days: offs.map(String) });
+    const ok = await openDialog({ title: 'تعديل الإجازة الأسبوعية', body: f.el, actions: [{ label: 'حفظ', onClick: async () => { await saveSettings(ctx.adapter, { offDays: f.read().values.days.map(Number) }, 'تعديل الإجازة الأسبوعية'); } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+    if (ok) { await ctx.refreshShell(); toast('تم حفظ الإجازة الأسبوعية'); ctx.rerender(); }
+  };
+  const hols = [...(s.holidays || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const saveHols = async (list, summary, msg) => { await saveSettings(ctx.adapter, { holidays: list.sort((a, b) => a.date.localeCompare(b.date)) }, summary); await ctx.refreshShell(); toast(msg); ctx.rerender(); };
+  const holDialog = async (cur) => {
+    const f = buildForm([{ name: 'from', label: cur ? 'التاريخ' : 'من تاريخ', type: 'date', required: true }, ...(cur ? [] : [{ name: 'to', label: 'إلى تاريخ (اختياري للإجازات الطويلة)', type: 'date' }]), { name: 'reason', label: 'السبب / المناسبة', type: 'text', full: true }], cur ? { from: cur.date, reason: cur.reason || '' } : {});
+    return openDialog({ title: cur ? 'تعديل إجازة' : 'إضافة إجازة', body: f.el, actions: [{ label: 'حفظ', onClick: async ({ close }) => {
+      const { values } = f.read(); const e = {}; const from = latin(values.from || ''), to = latin(values.to || '') || from;
+      if (!isDate(from)) e.from = 'اختر تاريخًا صحيحًا'; else if (!isDate(to)) e.to = 'تاريخ غير صالح'; else if (to < from) e.to = 'يجب أن يكون بعد تاريخ البداية'; else if (daysBetween(from, to) > 90) e.to = 'الحد الأقصى 90 يومًا';
+      else if (cur && from !== cur.date && hols.some((x) => x.date === from)) e.from = 'توجد إجازة مسجّلة في هذا اليوم';
+      f.showErrors(e); if (Object.keys(e).length) return false; close({ from, to, reason: (values.reason || '').trim() }); return false; } }, { label: 'إلغاء', kind: 'secondary', value: null }] });
+  };
+  const addHol = async () => { const r = await holDialog(null); if (!r) return; const map = new Map(hols.map((x) => [x.date, x])); let n = 0; for (let d = r.from; d <= r.to; d = addDays(d, 1)) { map.set(d, { date: d, reason: r.reason }); n++; } await saveHols([...map.values()], `إضافة إجازة ${r.from}`, n > 1 ? `تمت إضافة ${n} أيام` : 'تمت إضافة الإجازة'); };
+  const editHol = async (h0) => { const r = await holDialog(h0); if (!r) return; await saveHols([...hols.filter((x) => x.date !== h0.date), { date: r.from, reason: r.reason }], `تعديل إجازة ${h0.date}`, 'تم التعديل'); };
+  const delHol = async (h0) => { if (!(await confirmDialog({ title: 'حذف إجازة', message: `حذف إجازة ${formatDate(h0.date)}؟`, confirmLabel: 'حذف', danger: true }))) return; await saveHols(hols.filter((x) => x.date !== h0.date), `حذف إجازة ${h0.date}`, 'تم الحذف'); };
+  return [card(null, h('div', { class: 'code-head' }, h('div', {}, h('h2', {}, '📆 الإجازة الأسبوعية'), h('p', { class: 'muted small' }, 'لا تُحسب أيام الإجازة في الغياب والمرتبات ونسب الاشتراك.')), btn('تعديل', editDays)),
+      h('div', { class: 'pills' }, WEEKDAYS.map((l, i) => h('span', { class: `pill${offs.includes(i) ? ' on' : ''}` }, l)))),
+    card(null, h('div', { class: 'code-head' }, h('div', {}, h('h2', {}, '🎉 الإجازات الرسمية والعطلات'), h('p', { class: 'muted small' }, 'الأعياد والعطلات الخاصة بالحضانة. يمكن إضافة فترة كاملة بتحديد تاريخ البداية والنهاية.')), btn('+ إضافة إجازة', addHol)),
+      dataTable({ columns: [['date', 'التاريخ', 'date'], { label: 'اليوم', render: (r) => WEEKDAYS[weekday(r.date)] }, ['reason', 'السبب / المناسبة', 'text'], { label: 'الحالة', render: (r) => badge(r.date < today ? 'منتهية' : r.date === today ? 'اليوم' : 'قادمة', r.date < today ? 'gy' : r.date === today ? 'wn' : 'ok') },
+        { label: '', render: (r) => h('span', { class: 'row' }, btn('تعديل', () => editHol(r), 'btn-secondary btn-sm'), btn('حذف', () => delHol(r), 'btn-secondary btn-sm')) }], rows: hols, pageSize: 200, empty: 'لا توجد إجازات مسجّلة' }))];
+}
+async function renderCodes(ctx) {
+  const tab = CODE_TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'payment';
+  const body = LIST_CODES[tab] ? await codeListCard(ctx, tab) : tab === 'fees' ? feesCard(ctx) : offDaysCards(ctx);
+  return h('div', { class: 'stack' }, pageHead('التكويدات', 'القوائم والقواعد التي يعتمد عليها النظام. أي إضافة أو تعديل أو حذف تنعكس فورًا على كل الشاشات والتقارير.'),
+    tabsNav(CODE_TABS.map(([k, l]) => [k, l, `#/codes/${k}`]), tab), ...[].concat(body));
+}
+
+/* ---- الإعدادات (مقسّمة إلى تبويبات) ---- */
+const SETTINGS_TABS = [['center', 'بيانات الحضانة'], ['security', 'الأمان والمظهر'], ['backup', 'النسخ الاحتياطي'], ['audit', 'سجل العمليات'], ['support', 'الاشتراك والدعم']];
+function settingsCenterTab(ctx) {
+  const s = ctx.settings;
+  const form = buildForm([{ name: 'centerName', label: 'اسم الحضانة', type: 'text', required: true }, { name: 'ownerName', label: 'اسم المسؤول / صاحب الحضانة', type: 'text' }, { name: 'phone', label: 'هاتف الحضانة', type: 'tel' }, { name: 'address', label: 'العنوان', type: 'text' }], s);
+  const save = async () => {
+    const { values, errors } = form.read(); if (!hasText(values.centerName)) errors.centerName = 'اسم الحضانة مطلوب'; const pe = phoneErr(values.phone); if (pe) errors.phone = pe;
+    form.showErrors(errors); if (Object.keys(errors).length) return;
+    await saveSettings(ctx.adapter, { centerName: values.centerName, ownerName: values.ownerName, phone: values.phone, address: values.address }, 'تعديل بيانات الحضانة'); await ctx.refreshShell(); toast('تم حفظ بيانات الحضانة');
+  };
+  const pick = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'hidden', 'aria-label': 'شعار الحضانة', onchange: async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 5 * 1024 * 1024) { toast('الصورة كبيرة (الحد الأقصى 5 ميجا)', 'err'); return; }
+    try { const logo = await fileToLogo(f); await saveSettings(ctx.adapter, { logo }, 'تغيير شعار الحضانة'); await ctx.refreshShell(); toast('تم حفظ الشعار'); ctx.rerender(); } catch (err) { toastError(err); } } });
+  const has = isLogo(s.logo);
+  return [card('بيانات الحضانة', h('p', { class: 'small muted' }, 'تظهر في رأس تقارير PDF والإيصالات والرسائل.'), form.el, h('div', { class: 'row', style: 'margin-block-start:12px' }, btn('حفظ البيانات', save))),
+    card('شعار الحضانة', h('div', { class: 'logo-row' }, has ? h('img', { class: 'logo-prev', src: s.logo, alt: 'شعار الحضانة' }) : h('img', { class: 'logo-prev', src: APP_LOGO, alt: '', style: 'opacity:.55' }),
+      h('div', { class: 'stack' }, h('p', { class: 'small muted' }, 'يظهر في القائمة الجانبية وفي رأس تقارير PDF. الأفضل صورة مربعة بخلفية شفافة (PNG).'),
+        h('div', { class: 'row' }, btn(has ? 'تغيير الشعار' : 'رفع شعار', () => pick.click()), has ? btn('إزالة', async () => { await saveSettings(ctx.adapter, { logo: '' }, 'إزالة شعار الحضانة'); await ctx.refreshShell(); ctx.rerender(); }, 'btn-secondary') : null, pick))))];
+}
+async function settingsBackupTab(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const empty = !snap.children.length && !snap.invoices.length;
   const pick = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden', 'aria-label': 'ملف النسخة الاحتياطية', onchange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { await openRestoreDialog(ctx, f); } catch (err) { toastError(err); } } } });
   const wipe = async () => {
     if (!(await confirmDialog({ title: 'مسح كل البيانات', message: 'سيتم حذف كل الأطفال والفواتير والحضور نهائيًا من هذا الجهاز. نزّل نسخة احتياطية أولًا.', confirmLabel: 'متابعة', danger: true }))) return;
@@ -1860,28 +2044,32 @@ async function renderSettings(ctx) {
     if (t !== 'مسح') { if (t) toast('لم يتم المسح: الكلمة غير مطابقة', 'err'); return; }
     await ctx.adapter.clear(); await ctx.refreshShell(); toast('تم مسح كل البيانات'); ctx.rerender();
   };
-  const loadDemo = async () => {
-    if (!(await confirmDialog({ title: 'تحميل بيانات تجريبية', message: 'سيتم إنشاء حضانة تجريبية ببيانات وهمية (أطفال، حضور، فواتير، مصروفات) لتجربة النظام. يمكنك مسحها لاحقًا.', confirmLabel: 'تحميل' }))) return;
-    const r = await seedDemo(ctx.adapter); await ctx.refreshShell(); toast(`تم تحميل ${r.children} طفل و${r.attendance} سجل حضور`); location.hash = '#/dashboard';
-  };
-  const log = snap.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);
-  return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والنسخ الاحتياطي'),
-    ctx.adapter.volatile ? alertBox('المتصفح لا يسمح بالتخزين الدائم: البيانات ستضيع عند إغلاق الصفحة. افتح الملف في متصفح عادي (ليس وضع التصفح الخفي).', 'er') : null,
-    card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx)), card('بيانات الحضانة', form.el, h('div', { class: 'row', style: 'margin-block-start:12px' }, btn('حفظ الإعدادات', save))),
-    card('النسخ الاحتياطي والاستعادة', h('p', { class: 'small muted' }, 'كل البيانات محفوظة على هذا الجهاز وهذا المتصفح فقط. نزّل نسخة احتياطية بانتظام واحتفظ بها في مكان آمن.'),
+  return [card('النسخ الاحتياطي والاستعادة', h('p', { class: 'small muted' }, 'كل البيانات محفوظة على هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام واحتفظ بها في مكان آمن (فلاشة أو سحابة).'),
       h('div', { class: 'row' }, btn('تنزيل نسخة احتياطية', async () => { downloadText(`nursery-backup-${todayStr()}.json`, JSON.stringify(await exportBackup(ctx.adapter))); toast('تم تنزيل النسخة الاحتياطية'); }), btn('استعادة من ملف', () => pick.click(), 'btn-secondary'), pick)),
-    card('بيانات تجريبية', empty ? [h('p', { class: 'small muted' }, 'النظام فارغ. حمّل حضانة تجريبية ببيانات وهمية لتجربة كل الشاشات.'), btn('تحميل بيانات تجريبية', loadDemo)]
-      : [h('p', { class: 'small muted' }, s.demoMode ? 'البيانات الحالية تجريبية. امسحها قبل البدء الفعلي.' : 'لن يتم تحميل بيانات تجريبية فوق بيانات موجودة.'), btn('مسح كل البيانات', wipe, 'btn-danger')]),
-    card('آخر العمليات (سجل التدقيق)', h('p', { class: 'small muted' }, 'السجل محلي على هذا الجهاز ولا يمنع التلاعب.'),
-      dataTable({ columns: [{ label: 'الوقت', render: (r) => h('bdi', { class: 'num' }, formatDateTime(r.at)) }, ['summary', 'العملية', 'text'], ['reason', 'السبب', 'text']], rows: log, empty: 'لا عمليات بعد' })));
+    empty ? null : card('إدارة البيانات', h('p', { class: 'small muted' }, 'مسح كل بيانات الحضانة نهائيًا من هذا الجهاز. نزّل نسخة احتياطية قبل ذلك.'), btn('مسح كل البيانات', wipe, 'btn-danger'))];
+}
+async function settingsAuditTab(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const log = snap.audit.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 100);
+  return card('آخر العمليات (سجل التدقيق)', h('p', { class: 'small muted' }, 'آخر 100 عملية. السجل محلي على هذا الجهاز ولا يمنع التلاعب.'),
+    dataTable({ columns: [{ label: 'الوقت', render: (r) => h('bdi', { class: 'num' }, formatDateTime(r.at)) }, ['summary', 'العملية', 'text'], ['reason', 'السبب', 'text']], rows: log, empty: 'لا عمليات بعد' }));
+}
+async function renderSettings(ctx) {
+  const tab = SETTINGS_TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'center';
+  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? await settingsBackupTab(ctx) : tab === 'audit' ? await settingsAuditTab(ctx) : card('الاشتراك والدعم الفني', supportBlock());
+  return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والأمان والنسخ الاحتياطي'), tabsNav(SETTINGS_TABS.map(([k, l]) => [k, l, `#/settings/${k}`]), tab),
+    ctx.adapter.volatile ? alertBox('المتصفح لا يسمح بالتخزين الدائم: البيانات ستضيع عند إغلاق الصفحة. افتح الملف في متصفح عادي (ليس وضع التصفح الخفي).', 'er') : null, ...[].concat(body));
 }
 
+const CONTACT_NAME = 'ENG. AMR YOUSRI', CONTACT_PHONE = '01067655215';
+const supportBlock = () => [h('p', {}, 'للاشتراك أو الدعم الفني تواصل مع ', h('b', {}, CONTACT_NAME), ' على ', h('bdi', { class: 'num', dir: 'ltr' }, CONTACT_PHONE), '.'),
+  h('div', { class: 'row' }, btn('تواصل عبر واتساب', () => openWhatsApp(CONTACT_PHONE, 'السلام عليكم، أرغب في الاشتراك في برنامج إدارة الحضانة')), h('a', { class: 'btn btn-secondary', href: `tel:${CONTACT_PHONE}` }, 'اتصال'))];
 const GUIDE = [
-  ['جهّز الأساسيات', 'من «الإعدادات» اكتب اسم الحضانة، ثم أضف المشرفات من «المشرفات»، ثم المجموعات (فئة عمرية + سعة + مواعيد)، ثم الأطفال وبيانات أولياء الأمور.'],
+  ['جهّز الأساسيات', 'من «الإعدادات» اكتب اسم الحضانة وارفع الشعار، ثم راجع «التكويدات» (وسائل الدفع، تصنيفات المصروفات، الرسوم والخصومات، الإجازات، الوظائف)، ثم أضف المشرفات من «المشرفات»، ثم المجموعات (فئة عمرية + سعة + مواعيد)، ثم الأطفال وبيانات أولياء الأمور.'],
   ['الاستخدام اليومي', 'من «الوصول والانصراف» اضغط «وصل» عند حضور الطفل و«مشي» عند التسليم واختر من استلمه. «غياب» يسجّل الغياب، و«تقرير اليوم» يكتب التقرير ويرسله لولي الأمر عبر واتساب.'],
   ['الاشتراكات والتحصيل', 'من «الاشتراكات والمدفوعات» اضغط «إصدار فواتير الشهر» مرة كل شهر، ثم «+ تحصيل» عند استلام مبلغ. المتبقي يظهر في «المتأخرات» مع زر تذكير واتساب.'],
   ['التصحيح بدل الحذف', 'لا يُحذف أي سجل مالي: الفاتورة تُلغى بسبب، والإيصال يُعكس بسبب، ويبقى الأصل ظاهرًا في السجل.'],
   ['النسخ الاحتياطي', 'البيانات محفوظة على هذا المتصفح فقط. نزّل نسخة احتياطية من «الإعدادات» أسبوعيًا على الأقل.'],
+  ['الاشتراك والدعم الفني', `للاشتراك أو أي استفسار تواصل مع ${CONTACT_NAME} على ${CONTACT_PHONE}.`],
   ['اختصار', 'اضغط Ctrl + K في أي صفحة للبحث السريع عن طفل بالاسم أو ولي الأمر أو الهاتف.']];
 const renderHelp = () => h('div', { class: 'stack' }, pageHead('طريقة الاستخدام', 'خطوات سريعة للبدء'),
   h('ol', { class: 'list-plain' }, GUIDE.map(([t, d]) => h('li', { style: 'display:block' }, h('h3', {}, t), h('p', { class: 'muted', style: 'margin:4px 0 0' }, d)))));
@@ -1892,7 +2080,7 @@ const renderHelp = () => h('div', { class: 'stack' }, pageHead('طريقة ال�
 const app = { adapter: null, settings: null, state: {}, current: 'dashboard' };
 const NAV = [['dashboard', '🏠', 'الرئيسية'], ['attendance', '🕒', 'الوصول والانصراف'], ['arrears', '⏳', 'المتأخرات'], ['groups', '🧸', 'المجموعات'], ['children', '🧒', 'الأطفال'],
   'الإدارة', ['staff', '👩‍🏫', 'المشرفات'], ['staffatt', '📋', 'حضور الفريق'], ['payroll', '💰', 'المرتبات'], ['finance', '💳', 'الاشتراكات والمدفوعات'], ['reports', '📊', 'التقارير'], ['expenses', '🧾', 'المصروفات'],
-  'الإعدادات', ['messages', '💬', 'رسائل وواتساب'], ['settings', '⚙️', 'الإعدادات'], ['help', '❓', 'طريقة الاستخدام']];
+  'الإعدادات', ['messages', '💬', 'رسائل وواتساب'], ['codes', '🗂️', 'التكويدات'], ['settings', '⚙️', 'الإعدادات'], ['help', '❓', 'طريقة الاستخدام']];
 
 async function openQuickSearch() {
   if (document.querySelector('dialog[open]')) return;
@@ -1909,10 +2097,11 @@ async function openQuickSearch() {
 function markActive() { document.querySelectorAll('#sidebar .nav a').forEach((a) => (a.dataset.key === app.current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))); }
 function drawSidebar() {
   const s = app.settings, owner = s.ownerName || 'مدير الحضانة';
-  $('sidebar').replaceChildren(h('div', { class: 'brand' }, h('i', {}, '🌱'), h('span', {}, 'حضانتي')),
-    h('div', { class: 'center-card' }, h('b', {}, s.centerName || 'اسم الحضانة'), h('span', { class: 'badge' }, s.demoMode ? 'عرض تجريبي' : 'نسخة محلية')),
+  $('sidebar').replaceChildren(h('div', { class: 'brand' }, h('img', { class: 'brand-logo', src: APP_LOGO, alt: '' }), h('span', {}, 'حضانتي')),
+    h('div', { class: 'center-card' }, isLogo(s.logo) ? h('img', { class: 'side-logo', src: s.logo, alt: '' }) : null, h('b', {}, s.centerName || 'اسم الحضانة'), h('span', { class: 'badge' }, 'نسخة محلية')),
     h('button', { class: 'side-search', type: 'button', onclick: openQuickSearch }, h('span', {}, '🔍 ابحث عن طفل'), h('kbd', {}, 'Ctrl K')),
     h('nav', { class: 'nav', 'aria-label': 'التنقل الرئيسي' }, NAV.map((n) => (typeof n === 'string' ? h('div', { class: 'sep' }, n) : h('a', { href: `#/${n[0]}`, dataset: { key: n[0] } }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n[1]), n[2])))),
+    h('div', { class: 'side-contact' }, h('small', {}, 'للاشتراك والدعم الفني'), h('b', {}, CONTACT_NAME), h('button', { class: 'side-wa', type: 'button', onclick: () => openWhatsApp(CONTACT_PHONE, 'السلام عليكم، أرغب في الاشتراك في برنامج إدارة الحضانة') }, h('bdi', { dir: 'ltr' }, CONTACT_PHONE), ' 💬')),
     h('a', { class: 'side-user', href: '#/settings' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, owner.replace(/^أ\/\s*/, '').trim().charAt(0) || 'م'), h('div', {}, h('b', {}, owner), h('small', {}, 'صاحب الحضانة'))));
   markActive();
 }
@@ -1920,14 +2109,15 @@ async function refreshShell() {
   const s = (app.settings = await loadSettings(app.adapter)); const vol = app.adapter.volatile; OFFCFG = { days: s.offDays || [], holidays: s.holidays || [] };
   $('center-name').textContent = s.centerName || 'إدارة الحضانة'; document.title = `${s.centerName || 'إدارة الحضانة'} — Nursery Manager`;
   const chip = $('storage-chip'); chip.textContent = vol ? '⚠ تخزين مؤقت — يضيع عند الإغلاق' : 'محفوظ على هذا الجهاز'; chip.className = `badge ${vol ? 'b-wn' : 'b-gy'}`;
-  const ban = $('demo-banner'); ban.hidden = !s.demoMode; if (s.demoMode) ban.textContent = 'وضع العرض التجريبي: كل البيانات وهمية. امسحها من «الإعدادات» قبل الاستخدام الفعلي.';
+  STAFF_ROLES.splice(0, STAFF_ROLES.length, ...(Array.isArray(s.staffRoles) && s.staffRoles.length ? s.staffRoles : DEFAULT_SETTINGS.staffRoles));
+  const rl = $('relationlist'); if (rl) rl.replaceChildren(...(s.relations || []).map((v) => h('option', { value: v })));
   drawSidebar();
 }
 
 defineRoute('dashboard', renderDashboard); defineRoute('attendance', renderAttendance); defineRoute('arrears', renderArrears);
 defineRoute('groups', renderGroups); defineRoute('groups/:id', renderGroupDetail); defineRoute('children', renderChildren); defineRoute('children/:id', renderChildDetail);
 defineRoute('staff', renderStaff); defineRoute('finance/:tab?/:cid?', renderFinance); defineRoute('reports/:key?', renderReports); defineRoute('expenses', renderExpenses);
-defineRoute('staffatt', renderStaffAtt); defineRoute('payroll', renderPayroll); defineRoute('messages', renderMessages); defineRoute('settings', renderSettings); defineRoute('help', renderHelp);
+defineRoute('staffatt', renderStaffAtt); defineRoute('payroll', renderPayroll); defineRoute('messages', renderMessages); defineRoute('settings/:tab?', renderSettings); defineRoute('codes/:tab?', renderCodes); defineRoute('help', renderHelp);
 
 (async function boot() {
   try {
