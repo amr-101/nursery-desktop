@@ -84,39 +84,64 @@ ipcMain.handle('save-pdf', async (_e, opts) => {
   return { ok: true, filePath };
 });
 
-// ---------- التحديث التلقائي (من GitHub Releases) ----------
-// يعمل في النسخة المثبّتة فقط، وأي فشل (لا إنترنت مثلًا) لا يؤثر على البرنامج.
+// ---------- التحديث (من GitHub Releases) ----------
+// يعمل في النسخة المثبّتة فقط. عند وجود إصدار جديد تظهر للعميل نافذة «يوجد تحديث متاح» (تحديث الآن / ليس الآن).
+// أي فشل (لا إنترنت مثلًا) لا يؤثر على البرنامج.
 let autoUpdater = null;
+let manualCheck = false;
+let downloading = false;
+const dismissedVersions = new Set();
+const sendUpdate = (msg) => { try { if (win && !win.isDestroyed()) win.webContents.send('update', msg); } catch { /* ignore */ } };
+
 function setupAutoUpdate() {
   if (!app.isPackaged) return;
   try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('error', () => {});
-  autoUpdater.on('update-downloaded', async (info) => {
-    const r = await dialog.showMessageBox(win, {
-      type: 'info', title: 'تحديث جديد', buttons: ['إعادة التشغيل الآن', 'لاحقًا'], defaultId: 0, cancelId: 1, noLink: true,
-      message: `تم تنزيل الإصدار ${info.version}`,
-      detail: 'سيتم تثبيت التحديث عند إعادة تشغيل البرنامج. بياناتك محفوظة ولن تتأثر. وإن اخترت «لاحقًا» سيُثبَّت تلقائيًا عند إغلاقه.'
-    });
-    if (r.response === 0) autoUpdater.quitAndInstall(true, true);
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
+  autoUpdater.on('update-available', (info) => {
+    if (manualCheck || !dismissedVersions.has(info.version)) sendUpdate({ type: 'available', version: info.version });
+  });
+  autoUpdater.on('download-progress', (p) => sendUpdate({ type: 'progress', percent: Math.round(p.percent || 0) }));
+  autoUpdater.on('update-downloaded', (info) => { downloading = false; sendUpdate({ type: 'ready', version: info.version }); });
+  autoUpdater.on('error', (e) => {
+    const r = explainUpdateError(e);
+    if (downloading) { downloading = false; sendUpdate({ type: 'error', message: r.message }); }
   });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 15000);
   setInterval(check, 6 * 60 * 60 * 1000);
 }
 
+ipcMain.handle('update-download', async () => {
+  if (!autoUpdater || downloading) return { ok: false };
+  downloading = true;
+  try { await autoUpdater.downloadUpdate(); return { ok: true }; }
+  catch (e) { downloading = false; return explainUpdateError(e); }
+});
+ipcMain.handle('update-install', () => { if (autoUpdater) autoUpdater.quitAndInstall(true, true); });
+ipcMain.handle('update-dismiss', (_e, v) => { if (v) dismissedVersions.add(String(v)); });
+
 ipcMain.handle('app-info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
+function explainUpdateError(e) {
+  const m = String((e && (e.message || e.code)) || e || '');
+  try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `[${new Date().toISOString()}] ${m.slice(0, 600)}\n`); } catch { /* ignore */ }
+  let message = 'تعذر التحقق من التحديثات.';
+  if (/ENOENT.*app-update|app-update\.yml/i.test(m)) message = 'هذه النسخة لم تُبنَ بإعدادات التحديث. ابنِها من GitHub Actions بعد آخر تعديل ثم ثبّتها.';
+  else if (/404|Cannot find latest|latest\.yml|No published versions|Unable to find latest version/i.test(m)) message = 'لم يُعثر على إصدار منشور على GitHub: إما أنه لم يُنشر Release بعد (Tag مثل v1.0.1)، أو أن الـ repository خاص، أو ملف latest.yml غير موجود في الإصدار.';
+  else if (/401|403|rate limit/i.test(m)) message = 'GitHub رفض الطلب: قد يكون الـ repository خاصًا أو تم تجاوز حد الطلبات.';
+  else if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ERR_INTERNET|ERR_NAME|ERR_CONNECTION|net::/i.test(m)) message = 'تعذر الوصول إلى GitHub. تأكد من الإنترنت ومن أن جدار الحماية أو الـ VPN لا يمنع github.com.';
+  return { ok: false, message, detail: m.replace(/\s+/g, ' ').slice(0, 220) };
+}
 ipcMain.handle('check-update', async () => {
   if (!autoUpdater) return { ok: false, message: 'التحديث التلقائي يعمل في النسخة المثبّتة على ويندوز فقط.' };
   try {
+    manualCheck = true;
     const r = await autoUpdater.checkForUpdates();
     const v = r && r.updateInfo && r.updateInfo.version;
     const available = !!(r && (r.isUpdateAvailable ?? (v && v !== app.getVersion())));
-    return available ? { ok: true, available: true, version: v, message: `يوجد إصدار جديد ${v} وجاري تنزيله، وسيظهر لك إشعار عند الجاهزية.` } : { ok: true, available: false, message: 'أنت تستخدم أحدث إصدار.' };
-  } catch {
-    return { ok: false, message: 'تعذر التحقق من التحديثات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.' };
-  }
+    return available ? { ok: true, available: true, version: v, message: `يوجد إصدار جديد ${v}.` } : { ok: true, available: false, message: 'أنت تستخدم أحدث إصدار.' };
+  } catch (e) { return explainUpdateError(e); }
+  finally { manualCheck = false; }
 });
 
 app.on('second-instance', () => {
