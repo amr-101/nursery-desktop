@@ -19,7 +19,7 @@
     "productName": "Nursery Manager",
     "copyright": "Eng. Amr Yousri",
     "directories": { "output": "dist" },
-    "files": ["main.js", "index.html"],
+    "files": ["main.js", "preload.js", "index.html"],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
       "artifactName": "${productName}-Setup-${version}.${ext}"
