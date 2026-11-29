@@ -1,5 +1,7 @@
 name: Build Windows Installer
 
+# رفع Tag بالشكل v1.0.1 = بناء ونشر إصدار جديد يصل للعملاء تلقائيًا.
+# التشغيل اليدوي (Run workflow) = بناء ملف للتجربة فقط بدون نشر.
 on:
   push:
     tags: ['v*']
@@ -21,8 +23,28 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build installer (.exe)
-        run: npm run dist
+      # مكان نشر الإصدارات: المتغير RELEASES_REPO (مثال: user/nursery-releases) إن وُجد، وإلا نفس الـ repository.
+      - name: Resolve releases repository
+        id: rel
+        shell: bash
+        run: |
+          REPO="${{ vars.RELEASES_REPO }}"
+          if [ -z "$REPO" ]; then REPO="${{ github.repository }}"; fi
+          echo "owner=${REPO%%/*}" >> "$GITHUB_OUTPUT"
+          echo "name=${REPO##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish release (tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npx electron-builder --win --x64 --publish always --config.publish.provider=github --config.publish.owner=${{ steps.rel.outputs.owner }} --config.publish.repo=${{ steps.rel.outputs.name }} --config.publish.releaseType=release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Build installer only (manual run)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        run: npx electron-builder --win --x64 --publish never --config.publish.provider=github --config.publish.owner=${{ steps.rel.outputs.owner }} --config.publish.repo=${{ steps.rel.outputs.name }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
@@ -31,9 +53,3 @@ jobs:
         with:
           name: windows-installer
           path: dist/*.exe
-
-      - name: Publish GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.exe
