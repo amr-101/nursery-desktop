@@ -1,11 +1,18 @@
 name: Build Windows Installer
 
-# رفع Tag بالشكل v1.0.1 = بناء ونشر إصدار جديد يصل للعملاء تلقائيًا.
-# التشغيل اليدوي (Run workflow) = بناء ملف للتجربة فقط بدون نشر.
+# التشغيل اليدوي (Run workflow):
+#   - من غير تفعيل خانة publish = بناء ملف للتجربة فقط (لا يصل للعملاء).
+#   - مع تفعيل خانة publish   = نشر إصدار رسمي بنفس رقم version في package.json، ويصل للعملاء تلقائيًا.
+# رفع Tag بالشكل v1.0.1 يعمل نفس النشر الرسمي.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'نشر كإصدار رسمي للعملاء (Release)؟'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,16 +40,16 @@ jobs:
           echo "owner=${REPO%%/*}" >> "$GITHUB_OUTPUT"
           echo "name=${REPO##*/}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and publish release (tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build and publish release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish == true }}
         shell: bash
         run: npx electron-builder --win --x64 --publish always --config.publish.provider=github --config.publish.owner=${{ steps.rel.outputs.owner }} --config.publish.repo=${{ steps.rel.outputs.name }} --config.publish.releaseType=release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Build installer only (manual run)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+      - name: Build installer only (test, no publish)
+        if: ${{ !(startsWith(github.ref, 'refs/tags/v') || inputs.publish == true) }}
         shell: bash
         run: npx electron-builder --win --x64 --publish never --config.publish.provider=github --config.publish.owner=${{ steps.rel.outputs.owner }} --config.publish.repo=${{ steps.rel.outputs.name }}
         env:
