@@ -2053,9 +2053,16 @@ async function settingsAuditTab(ctx) {
   return card('آخر العمليات (سجل التدقيق)', h('p', { class: 'small muted' }, 'آخر 100 عملية. السجل محلي على هذا الجهاز ولا يمنع التلاعب.'),
     dataTable({ columns: [{ label: 'الوقت', render: (r) => h('bdi', { class: 'num' }, formatDateTime(r.at)) }, ['summary', 'العملية', 'text'], ['reason', 'السبب', 'text']], rows: log, empty: 'لا عمليات بعد' }));
 }
+async function updatesCard() {
+  const d = window.nurseryDesktop; const info = d && d.getInfo ? await d.getInfo().catch(() => null) : null;
+  if (!info) return card('الإصدار والتحديثات', h('p', { class: 'small muted' }, 'أنت تستخدم نسخة المتصفح. التحديث التلقائي متاح في برنامج ويندوز المثبّت.'));
+  const msg = h('p', { class: 'small', role: 'status' });
+  const b = btn('التحقق من وجود تحديث', async () => { b.disabled = true; msg.textContent = 'جاري التحقق…'; try { const r = await d.checkUpdate(); msg.textContent = r.message; } catch { msg.textContent = 'تعذر التحقق من التحديثات.'; } b.disabled = false; });
+  return card('الإصدار والتحديثات', h('p', {}, 'الإصدار الحالي: ', h('b', { class: 'num', dir: 'ltr' }, info.version)), h('p', { class: 'small muted' }, 'يتحقق البرنامج من التحديثات تلقائيًا عند التشغيل (يلزم اتصال بالإنترنت). بياناتك محفوظة ولا تتأثر بالتحديث.'), h('div', { class: 'row' }, b), msg);
+}
 async function renderSettings(ctx) {
   const tab = SETTINGS_TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'center';
-  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? await settingsBackupTab(ctx) : tab === 'audit' ? await settingsAuditTab(ctx) : card('الاشتراك والدعم الفني', supportBlock());
+  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? await settingsBackupTab(ctx) : tab === 'audit' ? await settingsAuditTab(ctx) : [card('الاشتراك والدعم الفني', supportBlock()), await updatesCard()];
   return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والأمان والنسخ الاحتياطي'), tabsNav(SETTINGS_TABS.map(([k, l]) => [k, l, `#/settings/${k}`]), tab),
     ctx.adapter.volatile ? alertBox('المتصفح لا يسمح بالتخزين الدائم: البيانات ستضيع عند إغلاق الصفحة. افتح الملف في متصفح عادي (ليس وضع التصفح الخفي).', 'er') : null, ...[].concat(body));
 }

@@ -84,9 +84,44 @@ ipcMain.handle('save-pdf', async (_e, opts) => {
   return { ok: true, filePath };
 });
 
+// ---------- التحديث التلقائي (من GitHub Releases) ----------
+// يعمل في النسخة المثبّتة فقط، وأي فشل (لا إنترنت مثلًا) لا يؤثر على البرنامج.
+let autoUpdater = null;
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('error', () => {});
+  autoUpdater.on('update-downloaded', async (info) => {
+    const r = await dialog.showMessageBox(win, {
+      type: 'info', title: 'تحديث جديد', buttons: ['إعادة التشغيل الآن', 'لاحقًا'], defaultId: 0, cancelId: 1, noLink: true,
+      message: `تم تنزيل الإصدار ${info.version}`,
+      detail: 'سيتم تثبيت التحديث عند إعادة تشغيل البرنامج. بياناتك محفوظة ولن تتأثر. وإن اخترت «لاحقًا» سيُثبَّت تلقائيًا عند إغلاقه.'
+    });
+    if (r.response === 0) autoUpdater.quitAndInstall(true, true);
+  });
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  setTimeout(check, 15000);
+  setInterval(check, 6 * 60 * 60 * 1000);
+}
+
+ipcMain.handle('app-info', () => ({ version: app.getVersion(), packaged: app.isPackaged }));
+ipcMain.handle('check-update', async () => {
+  if (!autoUpdater) return { ok: false, message: 'التحديث التلقائي يعمل في النسخة المثبّتة على ويندوز فقط.' };
+  try {
+    const r = await autoUpdater.checkForUpdates();
+    const v = r && r.updateInfo && r.updateInfo.version;
+    const available = !!(r && (r.isUpdateAvailable ?? (v && v !== app.getVersion())));
+    return available ? { ok: true, available: true, version: v, message: `يوجد إصدار جديد ${v} وجاري تنزيله، وسيظهر لك إشعار عند الجاهزية.` } : { ok: true, available: false, message: 'أنت تستخدم أحدث إصدار.' };
+  } catch {
+    return { ok: false, message: 'تعذر التحقق من التحديثات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.' };
+  }
+});
+
 app.on('second-instance', () => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { createWindow(); setupAutoUpdate(); });
 app.on('window-all-closed', () => app.quit());

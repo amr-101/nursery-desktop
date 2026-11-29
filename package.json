@@ -50,5 +50,8 @@
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }
