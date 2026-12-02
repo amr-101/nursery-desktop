@@ -89,7 +89,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0}
 .bar-fill.warn{background:var(--wn)}.bar-fill.bad{background:var(--er)}
 /* dialog, toast */
 dialog.dlg{border:1px solid var(--bd);border-radius:var(--r-md);padding:0;background:var(--cd);color:var(--tx);width:min(560px,94vw);max-height:90vh;box-shadow:0 20px 50px rgba(0,0,0,.3)}
-dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,.55)}
+dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,.55)}.lic-ov{position:fixed;inset:0;z-index:99999;background:rgba(15,18,32,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.lic-card{background:var(--cd);color:var(--tx);border-radius:16px;padding:24px;width:min(640px,100%);max-height:96vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-block-end:1px solid var(--bd)}
 .dlg-body{padding:18px;overflow:auto;max-height:calc(90vh - 130px)}.dlg-foot{display:flex;gap:8px;justify-content:flex-start;padding:12px 18px;border-block-start:1px solid var(--bd);flex-wrap:wrap}
 #toasts{position:fixed;inset-block-end:16px;inset-inline-start:16px;display:grid;gap:8px;z-index:200}
@@ -163,6 +163,7 @@ td:not(.nw):not(.n){min-width:108px}
 .side-logo{width:48px;height:48px;border-radius:10px;object-fit:contain;background:#fff}
 a.card:hover{border-color:var(--pr);box-shadow:0 4px 14px rgba(0,0,0,.08)}
 .filterbar .field{flex:1 1 200px;max-width:300px}
+[hidden]{display:none!important}
 .upd-bar{width:100%;height:14px;accent-color:var(--pr)}
 .dlg-foot[hidden],.dlg-head button[hidden],.upd-bar[hidden]{display:none}
 </style>
@@ -325,8 +326,8 @@ function toPlain(minor) { assertMinor(minor); const a = Math.abs(minor); return 
 /* =====================================================================
    DATA: storage adapters (IndexedDB, with a volatile in-memory fallback)
    ===================================================================== */
-const SCHEMA_VERSION = 2, DB_NAME = 'nursery-manager';
-const STORES = ['settings', 'groups', 'children', 'staff', 'attendance', 'reports', 'photos', 'invoices', 'payments', 'expenses', 'counters', 'audit', 'staffAtt', 'payroll'];
+const SCHEMA_VERSION = 3, DB_NAME = 'nursery-manager';
+const STORES = ['settings', 'groups', 'children', 'staff', 'attendance', 'reports', 'photos', 'invoices', 'payments', 'expenses', 'counters', 'audit', 'staffAtt', 'payroll', 'users', 'incidents', 'waitlist', 'vehicles', 'inventory', 'installments', 'health'];
 
 function createMemoryAdapter() {
   const db = new Map(STORES.map((s) => [s, new Map()])); const clone = (x) => structuredClone(x);
@@ -348,12 +349,25 @@ function createMemoryAdapter() {
 }
 function createIdbAdapter(name = DB_NAME) {
   let dbPromise;
-  const open = () => (dbPromise ??= new Promise((resolve, reject) => {
+  const preUpgradeBackup = async () => { // نسخة أمان تلقائية قبل ترقية شكل البيانات (برنامج ويندوز)
+    try {
+      const probe = await new Promise((res, rej) => { const q = indexedDB.open(name); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+      try {
+        const names = [...probe.objectStoreNames]; const d = window.nurseryDesktop;
+        if (probe.version < SCHEMA_VERSION && names.length && d && d.backupWrite) {
+          const data = {}, counts = {}; const tx = probe.transaction(names, 'readonly');
+          for (const st of names) { data[st] = await new Promise((res, rej) => { const r = tx.objectStore(st).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); counts[st] = data[st].length; }
+          await d.backupWrite({ name: `nursery-pre-migration-v${probe.version}-${Date.now()}.json`, content: JSON.stringify({ app: 'nursery-manager', schemaVersion: probe.version, exportedAt: new Date().toISOString(), counts, data }) });
+        }
+      } finally { probe.close(); }
+    } catch { /* النسخة الاحتياطية اختيارية: لا تمنع فتح البرنامج */ }
+  };
+  const open = () => (dbPromise ??= preUpgradeBackup().then(() => new Promise((resolve, reject) => {
     const req = indexedDB.open(name, SCHEMA_VERSION);
     req.onupgradeneeded = () => { const db = req.result; for (const s of STORES) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' }); };
-    req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('أغلق باقي نوافذ التطبيق ثم أعد المحاولة'));
-  }));
+    const to = setTimeout(() => reject(new Error('أغلق باقي نوافذ التطبيق ثم أعد المحاولة')), 15000); // blocked مؤقتًا أثناء إغلاق اتصال الفحص: ننتظر ولا نفشل فورًا
+    req.onsuccess = () => { clearTimeout(to); resolve(req.result); }; req.onerror = () => { clearTimeout(to); reject(req.error); };
+  })));
   const wrap = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   async function run(stores, mode, fn) { // inside fn await ONLY t.* calls (other awaits can auto-commit the transaction)
     const db = await open(); const tx = db.transaction([...new Set(stores)], mode);
@@ -381,7 +395,7 @@ class DomainError extends Error { constructor(message, code = 'domain', details 
 class ValidationError extends DomainError { constructor(errors) { super('تحقق من الحقول المحددة', 'validation', errors); this.errors = errors; } }
 class DuplicateWarning extends DomainError { constructor(matches) { super('يوجد طفل ببيانات مشابهة', 'duplicate', matches); this.matches = matches; } }
 const ACTOR = 'مستخدم محلي'; // no login yet. Local audit is NOT tamper-proof.
-async function audit(t, action, entity, entityId, summary, reason = null) { await t.put('audit', { id: newId('aud'), at: nowIso(), actor: ACTOR, action, entity, entityId, summary, reason }); }
+async function audit(t, action, entity, entityId, summary, reason = null) { await t.put('audit', { id: newId('aud'), at: nowIso(), actor: curActor(), action, entity, entityId, summary, reason }); }
 async function nextNumber(t, key, prefix, digits = 6) { const c = (await t.get('counters', key)) || { id: key, value: 0 }; c.value += 1; await t.put('counters', c); return prefix + String(c.value).padStart(digits, '0'); }
 const hasText = (v) => v != null && String(v).trim() !== '';
 
@@ -424,7 +438,7 @@ async function saveSettings(adapter, patch, summary = 'تعديل الإعداد
    CORE: router
    ===================================================================== */
 const routes = []; let seq = 0, mount, ctxFactory, onRoute;
-const defineRoute = (pattern, handler) => routes.push({ parts: pattern.split('/'), handler });
+const defineRoute = (pattern, handler) => routes.push({ parts: pattern.split('/'), handler: guardRoute(pattern.split('/')[0], handler) });
 function parseHash() { const raw = location.hash.replace(/^#\/?/, ''); const [path, query = ''] = raw.split('?'); return { path: path || 'dashboard', query: new URLSearchParams(query) }; }
 function matchRoute(path) {
   const segs = path.split('/').map(decodeURIComponent);
@@ -462,7 +476,7 @@ function toast(msg, kind = 'ok') {
   const t = h('div', { class: `toast${kind === 'err' ? ' toast-err' : ''}`, role: kind === 'err' ? 'alert' : 'status' }, msg);
   $('toasts').append(t); setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3200);
 }
-const toastError = (e) => { console.error(e); toast(e?.message || 'حدث خطأ غير متوقع', 'err'); };
+const toastError = (e) => { console.error(e); logErr('ui', e); toast(e?.message || 'حدث خطأ غير متوقع', 'err'); };
 function openDialog({ title, body, actions = [], wide = false, onClose }) {
   return new Promise((resolve) => {
     const dlg = h('dialog', { class: `dlg${wide ? ' dlg-wide' : ''}`, 'aria-labelledby': 'dlg-title' }); let closed = false;
@@ -572,7 +586,7 @@ function pickupsField(initial = []) {
     const rel = h('input', { type: 'text', value: p.relation, placeholder: 'الصلة (جد، عم، سائق…)', 'aria-label': 'الصلة', list: 'relationlist', style: fl });
     const ph = h('input', { type: 'tel', value: p.phone, dir: 'ltr', placeholder: 'الهاتف', 'aria-label': 'الهاتف', style: fl });
     const row = h('div', { class: 'row' }, name, rel, ph, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => row.remove() }, 'حذف'));
-    row._get = () => ({ name: name.value.trim(), relation: rel.value.trim(), phone: ph.value.trim() }); list.append(row);
+    row._get = () => ({ ...p, name: name.value.trim(), relation: rel.value.trim(), phone: ph.value.trim() }); list.append(row);
   };
   initial.forEach(addRow);
   return { el: h('div', { class: 'stack' }, list, h('div', {}, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => addRow() }, '+ إضافة شخص مصرّح له'))), read: () => [...list.children].map((r) => r._get()).filter((p) => p.name || p.phone || p.relation) };
@@ -601,7 +615,7 @@ function waLink(phone, text) {
   if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = `20${n.slice(1)}`;
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
-const openWhatsApp = (phone, text) => { window.open(waLink(phone, text), '_blank', 'noopener'); };
+const openWhatsApp = (phone, text) => { if (!waAllow(phone)) return; window.open(waLink(phone, text), '_blank', 'noopener'); };
 const fillTemplate = (tpl, vars) => String(tpl).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
 
 /* =====================================================================
@@ -669,7 +683,7 @@ async function saveEntity(adapter, store, input, { confirmDuplicate = false, con
     if (data.id && !existing) throw new DomainError('السجل غير موجود', 'missing');
     let rec;
     if (existing) rec = { ...existing, ...data, updatedAt: nowIso() };
-    else { rec = { ...data, id: newId(PREFIX[store]), createdAt: nowIso() }; if (store === 'children') { rec.code = await nextNumber(t, 'child', 'CH-', 4); rec.joinDate ||= todayStr(); } }
+    else { rec = { ...data, id: newId(PREFIX[store]), createdAt: nowIso() }; if (store === 'children') { const mc = licLimit('mc'); if (mc && (await t.all('children')).filter((c) => c.status === 'active').length >= mc) throw new DomainError(`وصلت للحد الأقصى لعدد الأطفال في اشتراكك (${mc} طفل). للزيادة تواصل مع ${CONTACT_NAME}.`, 'limit'); rec.code = await nextNumber(t, 'child', 'CH-', 4); rec.joinDate ||= todayStr(); } }
     if (store === 'children') {
       const g = await t.get('groups', rec.groupId);
       if (!g) throw new ValidationError({ groupId: 'المجموعة غير موجودة' });
@@ -1078,6 +1092,7 @@ async function renderDashboard(ctx) {
     const health = snap.children.filter((c) => c.allergies && dayStatus(snap.attToday.get(c.id)) === 'present');
     const top = new Map(); for (const r of q.outstanding(snap, f)) { const x = top.get(r.childId) || { child: r.child, balance: 0, n: 0, href: `#/finance/statement/${r.childId}` }; x.balance += r.balance; x.n++; top.set(r.childId, x); }
     const topRows = [...top.values()].sort((a, b) => b.balance - a.balance).slice(0, 6);
+    alerts.push(...(await extraAlerts(ctx, snap)));
     root.replaceChildren(...[
       pageHead('الرئيسية', `الفترة: ${formatRange(range)} · المنطقة الزمنية: ${TZ} · آخر تحديث: ${formatDateTime(snap.loadedAt)}`, btn('تحديث', paint, 'btn-secondary')),
       !snap.children.length && !snap.invoices.length ? h('div', { class: 'alert' }, 'أهلًا بك! ابدأ من ', h('a', { href: '#/settings' }, 'الإعدادات'), ' بكتابة اسم الحضانة، ثم أضف المشرفات والمجموعات والأطفال. تفاصيل الخطوات في ', h('a', { href: '#/help' }, 'طريقة الاستخدام'), '.') : null,
@@ -1117,13 +1132,13 @@ function openEntityForm(ctx, { store, title, fields, record, defaults = {}, onSa
   };
   return openDialog({ title, body: form.el, wide: fields.length > 8, actions: [{ label: 'حفظ', onClick: async ({ close }) => { if (await save()) close(true); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
 }
-function crudScreen(ctx, { title, subtitle, store, rows, columns, fields, filters = [], search = (r) => r.name, defaults = {}, newLabel = '+ إضافة', formTitle, head = [], notice }) {
+function crudScreen(ctx, { title, subtitle, store, rows, columns, fields, filters = [], search = (r) => r.name, defaults = {}, newLabel = '+ إضافة', formTitle, head = [], notice, removable = false, rowActions = null }) {
   const st = { q: '', f: {} }; const host = h('div');
   const edit = (record) => openEntityForm(ctx, { store, title: record ? `تعديل — ${formTitle}` : `إضافة — ${formTitle}`, fields, record, defaults, onSaved: ctx.rerender });
   const draw = () => {
     const needle = normalizeName(st.q);
     const list = rows.filter((r) => (!needle || normalizeName(search(r)).includes(needle)) && filters.every((fl) => !st.f[fl.key] || fl.test(r, st.f[fl.key])));
-    host.replaceChildren(dataTable({ columns: [...columns, { label: 'إجراءات', render: (r) => btn('تعديل', () => edit(r), 'btn-secondary btn-sm') }], rows: list, empty: rows.length ? 'لا نتائج مطابقة للبحث/الفلاتر' : 'لا توجد سجلات بعد' }));
+    host.replaceChildren(dataTable({ columns: [...columns, { label: 'إجراءات', render: (r) => h('div', { class: 'row' }, btn('تعديل', () => edit(r), 'btn-secondary btn-sm'), ...(rowActions ? rowActions(r) : []), removable ? btn('حذف', () => removeRecord(ctx, store, r, formTitle), 'btn-secondary btn-sm') : null) }], rows: list, empty: rows.length ? 'لا نتائج مطابقة للبحث/الفلاتر' : 'لا توجد سجلات بعد' }));
   };
   const bar = h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'بحث'), h('input', { type: 'search', placeholder: 'بحث…', 'aria-label': 'بحث', oninput: (e) => { st.q = e.target.value; draw(); } })),
     filters.map((fl) => h('div', { class: 'field' }, h('label', {}, fl.label), h('select', { onchange: (e) => { st.f[fl.key] = e.target.value; draw(); } }, h('option', { value: '' }, 'الكل'), fl.options.map((o) => h('option', { value: o.value }, o.label))))));
@@ -1148,7 +1163,7 @@ const childDefaults = () => ({ status: 'active', joinDate: todayStr(), pickups: 
 async function renderChildren(ctx) {
   const snap = await loadSnapshot(ctx.adapter);
   const rows = snap.children.map((c) => ({ ...c, groupText: nm(snap, 'groups', c.groupId), age: ageLabel(c.birthDate, snap.today), statusText: STATUS.children[c.status], href: `#/children/${c.id}`, balance: balanceOf(snap, c.id) })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  return crudScreen(ctx, { head: [btn('📥 استيراد CSV', () => openImportDialog(ctx, snap), 'btn-secondary')], title: 'الأطفال وأولياء الأمور', subtitle: 'ملف مستقل لكل طفل بمعرّف ثابت — الأرشفة (ترك الحضانة) بدل الحذف', store: 'children', rows, formTitle: 'طفل', newLabel: '+ طفل جديد', fields: childFields(snap), defaults: childDefaults(),
+  return crudScreen(ctx, { head: [btn('📥 استيراد Excel / CSV', () => openImportDialog(ctx, snap), 'btn-secondary'), btn('📤 تصدير Excel', () => exportXlsx(`children-${todayStr()}.xlsx`, [childrenSheet(snap)]), 'btn-secondary')], title: 'الأطفال وأولياء الأمور', subtitle: 'ملف مستقل لكل طفل بمعرّف ثابت — الأرشفة (ترك الحضانة) بدل الحذف', store: 'children', rows, formTitle: 'طفل', newLabel: '+ طفل جديد', fields: childFields(snap), defaults: childDefaults(),
     search: (r) => `${r.name} ${r.guardianName} ${r.guardianPhone} ${r.code}`,
     columns: [['name', 'الطفل', 'text'], ['code', 'الكود', 'text'], ['age', 'العمر', 'text'], ['groupText', 'المجموعة', 'text'], ['guardianName', 'ولي الأمر', 'text'], ['guardianPhone', 'الهاتف', 'ltr'], ['statusText', 'الحالة', 'badge'], ['balance', 'المتبقي (ج.م)', 'money']],
     filters: [{ key: 'status', label: 'الحالة', options: statusOpts('children'), test: (r, v) => r.status === v }, { key: 'group', label: 'المجموعة', options: snap.groups.map((g) => ({ value: g.id, label: groupLabel(g) })), test: (r, v) => r.groupId === v }] });
@@ -1165,6 +1180,7 @@ async function renderChildDetail(ctx) {
   const reps = snap.reports.filter((r) => r.childId === c.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
   const todayRec = snap.attToday.get(c.id);
   const msg = fillTemplate(ctx.settings.templates.welcome, { parent: c.guardianName, child: c.name, center: ctx.settings.centerName || 'الحضانة' });
+  const extras = await childExtras(ctx, snap, c);
   return h('div', { class: 'stack' },
     pageHead(c.name, `${c.code} · ${ageLabel(c.birthDate, snap.today)} · ${groupLabel(g)}`,
       btn('تعديل البيانات', () => openEntityForm(ctx, { store: 'children', title: 'تعديل — طفل', fields: childFields(snap), record: c, onSaved: ctx.rerender }), 'btn-secondary'),
@@ -1180,7 +1196,7 @@ async function renderChildDetail(ctx) {
     card(`الحضور (آخر 30 يومًا: حضر ${last30.filter((a) => a.status === 'present').length} · غاب ${last30.filter((a) => a.status === 'absent').length})`,
       att.length ? dataTable({ columns: [['date', 'التاريخ', 'date'], ['status', 'الحالة', 'badge'], ['arrived', 'الوصول', 'time'], ['left', 'المغادرة', 'time'], ['by', 'استلمه', 'text']], rows: att.slice(0, 15).map((a) => ({ date: a.date, status: a.status === 'absent' ? 'غائب' : a.leftAt ? 'مشي' : 'موجود', arrived: a.arrivedAt, left: a.leftAt, by: a.pickedUpBy })) }) : emptyBox('لا توجد سجلات حضور')),
     card('التقارير اليومية', reps.length ? dataTable({ columns: [['date', 'التاريخ', 'date'], ['mood', 'المزاج', 'text'], ['nap', 'النوم (د)', 'count'], ['sent', 'الإرسال', 'badge'], { label: '', render: (r) => btn('عرض / تعديل', () => openReportDialog(ctx, c, r.date, ctx.rerender), 'btn-secondary btn-sm') }],
-      rows: reps.map((r) => ({ date: r.date, mood: r.mood, nap: r.napMinutes, sent: r.sentAt ? 'تم الإرسال' : 'لم يُرسل' })) }) : emptyBox('لا توجد تقارير')));
+      rows: reps.map((r) => ({ date: r.date, mood: r.mood, nap: r.napMinutes, sent: r.sentAt ? 'تم الإرسال' : 'لم يُرسل' })) }) : emptyBox('لا توجد تقارير')), ...extras);
 }
 
 const scheduleText = (g) => `${g.openTime}–${g.closeTime}`;
@@ -1225,20 +1241,25 @@ async function renderStaff(ctx) {
 function openCheckoutDialog(ctx, c, rec, onDone) {
   const people = [{ value: 'g1', name: c.guardianName, relation: c.guardianRelation || 'ولي الأمر' }];
   if (c.guardian2Name) people.push({ value: 'g2', name: c.guardian2Name, relation: 'ولي الأمر' });
-  (c.pickups || []).forEach((p, i) => people.push({ value: `p${i}`, name: p.name, relation: p.relation || 'مصرّح له' }));
+  (c.pickups || []).forEach((p, i) => people.push({ value: `p${i}`, name: p.name, relation: p.relation || 'مصرّح له', photo: hasFeat('pickupcards') ? p.photo || '' : '', code: hasFeat('pickupcards') ? p.code || '' : '' }));
   const form = buildForm([
     { name: 'who', label: 'استلمه', type: 'select', required: true, options: [...people.map((p) => ({ value: p.value, label: `${p.name} (${p.relation})` })), { value: 'other', label: 'شخص آخر (غير مسجّل)' }] },
     { name: 'other', label: 'اسم الشخص الذي استلم الطفل', type: 'text' },
     { name: 'time', label: 'وقت المغادرة', type: 'time', required: true }], { who: people[0].value, time: nowTime() });
   const toggle = () => form.ctl.other.wrap.classList.toggle('hidden', form.ctl.who.read() !== 'other');
   form.ctl.who.input.addEventListener('change', toggle); toggle();
-  return openDialog({ title: `تسجيل مغادرة — ${c.name}`, body: form.el, actions: [{ label: 'تسجيل المغادرة', onClick: async ({ close }) => {
+  const vimg = h('img', { alt: '', style: 'width:72px;height:72px;border-radius:12px;object-fit:cover' }); const vcode = h('input', { type: 'text', inputmode: 'numeric', dir: 'ltr', placeholder: 'كود التسليم', 'aria-label': 'كود التسليم', style: 'max-width:160px' });
+  const vbox = h('div', { class: 'row', style: 'align-items:center' }, vimg, h('div', { class: 'stack' }, h('b', {}, 'تحقق من المستلم'), vcode));
+  const vsync = () => { const pp = people.find((x) => x.value === form.ctl.who.read()); vbox.hidden = !(pp && (pp.photo || pp.code)); if (pp) { vimg.src = pp.photo || ''; vimg.hidden = !pp.photo; vcode.hidden = !pp.code; vcode.value = ''; } };
+  form.ctl.who.input.addEventListener('change', vsync); vsync();
+  return openDialog({ title: `تسجيل مغادرة — ${c.name}`, body: h('div', { class: 'stack' }, form.el, vbox), actions: [{ label: 'تسجيل المغادرة', onClick: async ({ close }) => {
     const { values } = form.read(); let name, relation, authorized;
     if (values.who === 'other') {
       if (!values.other) { form.showErrors({ other: 'اكتب اسم الشخص' }); return false; }
       name = values.other; relation = 'غير مسجّل'; authorized = false;
       if (!(await confirmDialog({ title: 'شخص غير مصرّح له', message: `«${name}» ليس ضمن المصرّح لهم باستلام ${c.name}. تأكد من هويته وموافقة ولي الأمر قبل التسليم.`, confirmLabel: 'تأكيد التسليم' }))) return false;
-    } else { const p = people.find((x) => x.value === values.who); if (!p) { form.showErrors({ who: 'حدّد من استلم الطفل' }); return false; } name = p.name; relation = p.relation; authorized = true; }
+    } else { const p = people.find((x) => x.value === values.who); if (!p) { form.showErrors({ who: 'حدّد من استلم الطفل' }); return false; } name = p.name; relation = p.relation; authorized = true;
+      if (p.code && vcode.value.trim() !== p.code) { if (!(await confirmDialog({ title: 'الكود غير مطابق', message: 'كود التسليم غير مطابق. هل تريد التسليم رغم ذلك بعد التأكد من هوية المستلم؟', confirmLabel: 'تسليم رغم ذلك' }))) return false; authorized = false; } }
     if (!values.time) { form.showErrors({ time: 'الوقت مطلوب' }); return false; }
     try { await checkOut(ctx.adapter, { childId: c.id, date: rec.date, leftAt: clampLeft(localToIso(rec.date, values.time), rec.arrivedAt), pickedUpBy: name, relation, authorized }); toast(`تم تسجيل مغادرة ${c.name}`); close(true); await onDone?.(); }
     catch (e) { if (e instanceof ValidationError) { form.showErrors({ time: e.errors.time, who: e.errors.pickedUpBy }); return false; } throw e; }
@@ -1747,9 +1768,9 @@ function buildImport(rows, snap) {
 }
 async function openImportDialog(ctx, snap) {
   let ready = []; const host = h('div');
-  const pick = h('input', { type: 'file', accept: '.csv,text/csv', 'aria-label': 'ملف CSV', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; const res = buildImport(parseCsv(await readFileText(f)), snap); ready = res.filter((r) => !r.err).map((r) => r.rec);
+  const pick = h('input', { type: 'file', accept: '.csv,.xlsx,text/csv', 'aria-label': 'ملف CSV', onchange: async (e) => { const f = e.target.files[0]; if (!f) return; const res = buildImport(await readTable(f), snap); ready = res.filter((r) => !r.err).map((r) => r.rec);
     host.replaceChildren(...(res.length ? [totalsRow([{ label: 'جاهز للاستيراد', value: ready.length }, { label: 'مرفوض', value: res.length - ready.length }]), dataTable({ columns: [['line', 'السطر', 'count'], ['name', 'الاسم', 'text'], ['group', 'المجموعة', 'text'], { label: 'الحالة', render: (r) => (r.err ? badge(r.err, 'er') : badge('جاهز', 'ok')) }], rows: res.map((r) => ({ line: r.line, name: r.rec.name, group: nm(snap, 'groups', r.rec.groupId), err: r.err })), pageSize: 15 })] : [alertBox('الملف فارغ أو بلا صفوف بيانات.', 'wn')])); } });
-  return openDialog({ title: 'استيراد الأطفال من CSV', wide: true, body: h('div', { class: 'stack' }, alertBox('من Excel: احفظ الملف بصيغة CSV. الأعمدة: الاسم، تاريخ الميلاد، النوع، المجموعة (بنفس اسمها في النظام)، ولي الأمر، الهاتف، الاشتراك. اكتب الهاتف كنص حتى لا يختفي الصفر. المكررون والأخطاء لا يُستوردون.'), pick, host),
+  return openDialog({ title: 'استيراد الأطفال من Excel / CSV', wide: true, body: h('div', { class: 'stack' }, alertBox('من Excel: ارفع ملف .xlsx مباشرة (الباقة الاحترافية) أو احفظه بصيغة CSV. الأعمدة: الاسم، تاريخ الميلاد، النوع، المجموعة (بنفس اسمها في النظام)، ولي الأمر، الهاتف، الاشتراك. اكتب الهاتف كنص حتى لا يختفي الصفر. المكررون والأخطاء لا يُستوردون.'), pick, host),
     actions: [{ label: 'استيراد', onClick: async ({ close }) => { if (!ready.length) { toast('لا توجد سجلات جاهزة', 'err'); return false; } let ok = 0, bad = 0;
       for (const r of ready) { try { await saveEntity(ctx.adapter, 'children', r, { confirmDuplicate: true, confirmOverCapacity: true }); ok++; } catch { bad++; } } toast(`تم استيراد ${ok} طفل${bad ? ` وتعذّر ${bad}` : ''}`); close(true); ctx.rerender(); return false; } },
       { label: 'تنزيل نموذج', kind: 'secondary', keepOpen: true, onClick: () => { downloadText('children-template.csv', toCsv(['الاسم', 'تاريخ الميلاد', 'النوع', 'المجموعة', 'ولي الأمر', 'الهاتف', 'الاشتراك', 'تاريخ الالتحاق', 'حساسية'], [['أحمد محمد علي', '2023-05-14', 'ذكر', snap.groups[0]?.name || 'تودلرز', 'محمد علي', '01000000000', '2000', todayStr(), '']]), 'text/csv'); return false; } },
@@ -1779,10 +1800,14 @@ function lockScreen(s) {
     const show = (...kids) => { box.replaceChildren(title, ...kids.filter(Boolean)); };
     const onEnter = (input, fn) => input.addEventListener('keydown', (e) => { if (e.key === 'Enter') fn(); });
     const loginMode = () => {
-      const input = pwd('الرقم السري'); const err = h('div', { class: 'err', role: 'alert' });
-      const go = async () => { if ((await sha(latin(input.value), s.pinSalt)) === s.pinHash) { ov.remove(); resolve(); } else { err.textContent = 'رقم سري غير صحيح'; input.value = ''; input.focus(); } };
+      const input = pwd('الرقم السري'); const err = h('div', { class: 'err', role: 'alert' }); const users = app.users || [];
+      const sel = users.length ? h('select', { 'aria-label': 'المستخدم' }, h('option', { value: '' }, s.ownerName || 'المدير'), users.map((u) => h('option', { value: u.id }, `${u.name} — ${ROLES[u.role] || ''}`))) : null;
+      const forgot = btn('نسيت الرقم السري؟', resetMode, 'btn-secondary'); if (sel) sel.addEventListener('change', () => { forgot.hidden = !!sel.value; input.focus(); });
+      const go = async () => {
+        const u = sel && sel.value ? users.find((x) => x.id === sel.value) : null; const ok = (await sha(latin(input.value), u ? u.pinSalt : s.pinSalt)) === (u ? u.pinHash : s.pinHash);
+        if (ok) { app.user = u ? { id: u.id, name: u.name, role: u.role } : { id: 'admin', name: s.ownerName || 'المدير', role: 'manager' }; ov.remove(); resolve(); } else { err.textContent = 'رقم سري غير صحيح'; input.value = ''; input.focus(); } };
       onEnter(input, go);
-      show(h('p', { class: 'muted' }, 'أدخل الرقم السري للدخول'), input, err, btn('دخول', go), btn('نسيت الرقم السري؟', resetMode, 'btn-secondary'), h('p', { class: 'small muted' }, 'للاشتراك والدعم الفني', h('br'), h('b', {}, CONTACT_NAME), ' · ', h('bdi', { dir: 'ltr' }, CONTACT_PHONE))); input.focus();
+      show(h('p', { class: 'muted' }, sel ? 'اختر المستخدم وأدخل الرقم السري' : 'أدخل الرقم السري للدخول'), sel, input, err, btn('دخول', go), forgot, h('p', { class: 'small muted' }, 'للاشتراك والدعم الفني', h('br'), h('b', {}, CONTACT_NAME), ' · ', h('bdi', { dir: 'ltr' }, CONTACT_PHONE))); (sel || input).focus();
     };
     const resetMode = () => {
       const input = pwd('كود الاستعادة'); const err = h('div', { class: 'err', role: 'alert' });
@@ -2019,7 +2044,7 @@ async function renderCodes(ctx) {
 }
 
 /* ---- الإعدادات (مقسّمة إلى تبويبات) ---- */
-const SETTINGS_TABS = [['center', 'بيانات الحضانة'], ['security', 'الأمان والمظهر'], ['backup', 'النسخ الاحتياطي'], ['audit', 'سجل العمليات'], ['support', 'الاشتراك والدعم']];
+const SETTINGS_TABS = [['center', 'بيانات الحضانة'], ['security', 'الأمان والمظهر'], ['backup', 'النسخ الاحتياطي'], ['audit', 'سجل العمليات'], ['users', 'المستخدمون'], ['support', 'الاشتراك والدعم']];
 function settingsCenterTab(ctx) {
   const s = ctx.settings;
   const form = buildForm([{ name: 'centerName', label: 'اسم الحضانة', type: 'text', required: true }, { name: 'ownerName', label: 'اسم المسؤول / صاحب الحضانة', type: 'text' }, { name: 'phone', label: 'هاتف الحضانة', type: 'tel' }, { name: 'address', label: 'العنوان', type: 'text' }], s);
@@ -2064,7 +2089,7 @@ async function updatesCard() {
 }
 async function renderSettings(ctx) {
   const tab = SETTINGS_TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'center';
-  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? await settingsBackupTab(ctx) : tab === 'audit' ? await settingsAuditTab(ctx) : [card('الاشتراك والدعم الفني', supportBlock()), await updatesCard()];
+  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? [autoBackupCard(ctx), exportCard(ctx), ...[].concat(await settingsBackupTab(ctx))] : tab === 'audit' ? await settingsAuditTab(ctx) : tab === 'users' ? await usersTab(ctx) : [card('الاشتراك والدعم الفني', supportBlock()), await licenseCard(ctx), await updatesCard(), supportReportCard()];
   return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والأمان والنسخ الاحتياطي'), tabsNav(SETTINGS_TABS.map(([k, l]) => [k, l, `#/settings/${k}`]), tab),
     ctx.adapter.volatile ? alertBox('المتصفح لا يسمح بالتخزين الدائم: البيانات ستضيع عند إغلاق الصفحة. افتح الملف في متصفح عادي (ليس وضع التصفح الخفي).', 'er') : null, ...[].concat(body));
 }
@@ -2088,7 +2113,8 @@ const renderHelp = () => h('div', { class: 'stack' }, pageHead('طريقة ال�
    ===================================================================== */
 const app = { adapter: null, settings: null, state: {}, current: 'dashboard' };
 const NAV = [['dashboard', '🏠', 'الرئيسية'], ['attendance', '🕒', 'الوصول والانصراف'], ['arrears', '⏳', 'المتأخرات'], ['groups', '🧸', 'المجموعات'], ['children', '🧒', 'الأطفال'],
-  'الإدارة', ['staff', '👩‍🏫', 'المشرفات'], ['staffatt', '📋', 'حضور الفريق'], ['payroll', '💰', 'المرتبات'], ['finance', '💳', 'الاشتراكات والمدفوعات'], ['reports', '📊', 'التقارير'], ['expenses', '🧾', 'المصروفات'],
+  'الإدارة', ['staff', '👩‍🏫', 'المشرفات'], ['staffatt', '📋', 'حضور الفريق'], ['payroll', '💰', 'المرتبات'], ['finance', '💳', 'الاشتراكات والمدفوعات'], ['installments', '🗓️', 'خطط الأقساط'], ['trends', '📈', 'مؤشرات الأداء'], ['reports', '📊', 'التقارير'], ['expenses', '🧾', 'المصروفات'],
+  'الرعاية والتشغيل', ['incidents', '⚠️', 'سجل الحوادث'], ['waitlist', '📝', 'قايمة الانتظار'], ['meals', '🍽️', 'قايمة الطعام'], ['transport', '🚌', 'المواصلات'], ['inventory', '📦', 'المخزون'],
   'الإعدادات', ['messages', '💬', 'رسائل وواتساب'], ['codes', '🗂️', 'التكويدات'], ['settings', '⚙️', 'الإعدادات'], ['help', '❓', 'طريقة الاستخدام']];
 
 async function openQuickSearch() {
@@ -2107,15 +2133,16 @@ function markActive() { document.querySelectorAll('#sidebar .nav a').forEach((a)
 function drawSidebar() {
   const s = app.settings, owner = s.ownerName || 'مدير الحضانة';
   $('sidebar').replaceChildren(h('div', { class: 'brand' }, h('img', { class: 'brand-logo', src: APP_LOGO, alt: '' }), h('span', {}, 'حضانتي')),
-    h('div', { class: 'center-card' }, isLogo(s.logo) ? h('img', { class: 'side-logo', src: s.logo, alt: '' }) : null, h('b', {}, s.centerName || 'اسم الحضانة'), h('span', { class: 'badge' }, 'نسخة محلية')),
+    h('div', { class: 'center-card' }, isLogo(s.logo) ? h('img', { class: 'side-logo', src: s.logo, alt: '' }) : null, h('b', {}, s.centerName || 'اسم الحضانة'), h('a', { class: `badge b-${app.lic && app.lic.state === 'active' && !(app.lic.daysLeft <= 14) ? 'ok' : 'wn'}`, href: '#/settings/support', title: 'الاشتراك والتفعيل' }, app.lic && app.lic.state === 'trial' ? `تجريبي — باقي ${app.lic.trialLeft} يوم` : app.lic && app.lic.state === 'active' ? (app.lic.daysLeft <= 14 ? `ينتهي خلال ${app.lic.daysLeft} يوم` : (app.lic.plan === 'pro' ? 'احترافي' : 'أساسي')) : 'نسخة محلية')),
     h('button', { class: 'side-search', type: 'button', onclick: openQuickSearch }, h('span', {}, '🔍 ابحث عن طفل'), h('kbd', {}, 'Ctrl K')),
-    h('nav', { class: 'nav', 'aria-label': 'التنقل الرئيسي' }, NAV.map((n) => (typeof n === 'string' ? h('div', { class: 'sep' }, n) : h('a', { href: `#/${n[0]}`, dataset: { key: n[0] } }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n[1]), n[2])))),
+    h('nav', { class: 'nav', 'aria-label': 'التنقل الرئيسي' }, navList().map((n) => (typeof n === 'string' ? h('div', { class: 'sep' }, n) : h('a', { href: `#/${n[0]}`, dataset: { key: n[0] } }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n[1]), n[2] + (PRO_ROUTES.includes(n[0]) && !hasFeat(n[0]) ? ' 🔒' : ''))))),
     h('div', { class: 'side-contact' }, h('small', {}, 'للاشتراك والدعم الفني'), h('b', {}, CONTACT_NAME), h('button', { class: 'side-wa', type: 'button', onclick: () => openWhatsApp(CONTACT_PHONE, 'السلام عليكم، أرغب في الاشتراك في برنامج إدارة الحضانة') }, h('bdi', { dir: 'ltr' }, CONTACT_PHONE), ' 💬')),
-    h('a', { class: 'side-user', href: '#/settings' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, owner.replace(/^أ\/\s*/, '').trim().charAt(0) || 'م'), h('div', {}, h('b', {}, owner), h('small', {}, 'صاحب الحضانة'))));
+    h('a', { class: 'side-user', href: '#/settings' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, owner.replace(/^أ\/\s*/, '').trim().charAt(0) || 'م'), h('div', {}, h('b', {}, app.user && app.user.id !== 'admin' ? app.user.name : owner), h('small', {}, app.user && app.user.id !== 'admin' ? ROLES[app.user.role] : 'صاحب الحضانة'))));
   markActive();
 }
 async function refreshShell() {
   const s = (app.settings = await loadSettings(app.adapter)); const vol = app.adapter.volatile; OFFCFG = { days: s.offDays || [], holidays: s.holidays || [] };
+  await loadLicense(); { const dk = window.nurseryDesktop; if (dk && dk.backupInfo) app.bk = await dk.backupInfo().catch(() => app.bk); }
   $('center-name').textContent = s.centerName || 'إدارة الحضانة'; document.title = `${s.centerName || 'إدارة الحضانة'} — Nursery Manager`;
   const chip = $('storage-chip'); chip.textContent = vol ? '⚠ تخزين مؤقت — يضيع عند الإغلاق' : 'محفوظ على هذا الجهاز'; chip.className = `badge ${vol ? 'b-wn' : 'b-gy'}`;
   STAFF_ROLES.splice(0, STAFF_ROLES.length, ...(Array.isArray(s.staffRoles) && s.staffRoles.length ? s.staffRoles : DEFAULT_SETTINGS.staffRoles));
@@ -2123,10 +2150,552 @@ async function refreshShell() {
   drawSidebar();
 }
 
+/* =====================================================================
+   EXT 1: الباقات والترخيص، المستخدمون والصلاحيات، النسخ التلقائي، سجل الأخطاء، ما الجديد، Excel
+   ===================================================================== */
+const APP_VERSION = '1.5.0';
+const LIC_PUB = 'BGvx2vI6lP71yqQZEwUp4zTutKYOuPmXGrtPJAZ-M0a5uu84pMQruHMxGqi0m-yqY02QzdCWTYwQ5psg3mB9xEk';
+const PRO_FEATURES = { incidents: 'سجل الحوادث', waitlist: 'قايمة الانتظار والتسجيل', installments: 'خطط الأقساط', transport: 'المواصلات', inventory: 'المخزون', meals: 'قايمة الطعام', trends: 'مؤشرات الأداء', health: 'السجل الصحي للأطفال', pickupcards: 'صور وأكواد المفوّضين بالاستلام', excel: 'استيراد وتصدير Excel' };
+const PRO_ROUTES = ['incidents', 'waitlist', 'installments', 'transport', 'inventory', 'meals', 'trends'];
+const ROLES = { manager: 'مدير', accountant: 'حسابات', reception: 'استقبال' };
+const ROLE_ROUTES = { accountant: ['dashboard', 'arrears', 'finance', 'reports', 'expenses', 'payroll', 'messages', 'installments', 'trends', 'children', 'help'], reception: ['dashboard', 'attendance', 'groups', 'children', 'messages', 'incidents', 'waitlist', 'meals', 'transport', 'inventory', 'help'] };
+const b64uEnc = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64uDec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+/* ---- محرك الترخيص: تجربة 7 أيام، ربط بالجهاز، كود لمرة واحدة، حدود، ميزات مخصصة ---- */
+const TRIAL_DAYS = 7;
+let DEVICE = null;
+async function getDevice() {
+  if (DEVICE) return DEVICE; const d = window.nurseryDesktop; let info = null;
+  try { info = d && d.deviceInfo ? await d.deviceInfo() : null; } catch { /* ignore */ }
+  if (!info || !info.id) {
+    let id = ''; try { id = localStorage.getItem('nm_dev') || ''; if (!id) { id = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/(.{4})(?=.)/g, '$1-'); localStorage.setItem('nm_dev', id); } } catch { id = 'BROW-SER0-0000-0000'; }
+    info = { id, host: 'متصفح', os: navigator.platform || '' };
+  }
+  return (DEVICE = info);
+}
+const mergeLic = (a = {}, b = {}) => {
+  const o = { ...b, ...a }; o.trialStart = [a.trialStart, b.trialStart].filter(Boolean).sort()[0] || ''; o.lastSeen = [a.lastSeen, b.lastSeen].filter(Boolean).sort().pop() || '';
+  o.used = [...new Set([...(a.used || []), ...(b.used || [])])]; o.license = a.license || b.license || '';
+  o.wa = [a.wa, b.wa].filter(Boolean).sort((x, y) => (y.m || '').localeCompare(x.m || '') || (y.n || 0) - (x.n || 0))[0] || { m: '', n: 0 }; return o;
+};
+async function readLic() {
+  const d = window.nurseryDesktop; let a = {};
+  try { a = d && d.licGet ? (await d.licGet()) || {} : JSON.parse(localStorage.getItem('nm_lic') || '{}'); } catch { /* ignore */ }
+  return mergeLic(a, app.settings.licState || {});
+}
+async function writeLic(st) {
+  const d = window.nurseryDesktop;
+  try { if (d && d.licPut) await d.licPut(st); else localStorage.setItem('nm_lic', JSON.stringify(st)); } catch { /* ignore */ }
+  try { await touchSettings({ licState: st }); } catch { /* ignore */ }
+}
+async function verifyLicense(key) {
+  try {
+    const [tag, p, s] = String(key || '').trim().split('.'); if (tag !== 'NM2' || !p || !s) return null;
+    const pub = await crypto.subtle.importKey('raw', b64uDec(LIC_PUB), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, b64uDec(s), new TextEncoder().encode(p)))) return null;
+    const o = JSON.parse(new TextDecoder().decode(b64uDec(p))); return o && o.v === 2 ? o : null;
+  } catch { return null; }
+}
+async function loadLicense() {
+  const dev = await getDevice(); const today = todayStr(); const st = await readLic(); let dirty = false;
+  if (!st.trialStart) { st.trialStart = today; dirty = true; }
+  const tamper = !!(st.lastSeen && today < addDays(st.lastSeen, -1));
+  if (!tamper && st.lastSeen !== today && (!st.lastSeen || today > st.lastSeen)) { st.lastSeen = today; dirty = true; }
+  const lic = st.license ? await verifyLicense(st.license) : null; const mine = !!(lic && lic.dev === dev.id && (!lic.st || lic.st <= today));
+  const trialLeft = daysBetween(today, addDays(st.trialStart, TRIAL_DAYS));
+  const state = tamper ? 'tamper' : mine ? (lic.exp >= today ? 'active' : 'expired') : trialLeft > 0 ? 'trial' : 'trial_expired';
+  const mo = today.slice(0, 7); if (!st.wa || st.wa.m !== mo) { st.wa = { m: mo, n: 0 }; dirty = true; }
+  if (dirty) await writeLic(st);
+  app.licState = st; app.lic = { ...(mine ? lic : {}), state, dev, trialLeft: Math.max(0, trialLeft), daysLeft: mine ? daysBetween(today, lic.exp) : null };
+}
+const lockedState = () => ['tamper', 'expired', 'trial_expired'].includes(app.lic && app.lic.state);
+function hasFeat(k) { const l = app.lic; if (!l) return false; if (l.state === 'trial') return true; if (l.state !== 'active') return false; return l.plan === 'pro' || (l.feat || []).includes(k); }
+const licLimit = (k) => { const l = app.lic; return l && l.state === 'active' ? Number(l[k]) || 0 : 0; }; // 0 = بلا حد
+function planLabel() { const l = app.lic; if (!l) return '—'; if (l.state === 'trial') return `تجريبي (باقي ${l.trialLeft} يوم)`; if (l.state === 'active') return l.plan === 'pro' ? 'احترافي' : 'أساسي'; return l.state === 'expired' ? 'منتهي' : l.state === 'tamper' ? 'تاريخ الجهاز غير صحيح' : 'انتهت التجربة'; }
+function waAllow(phone) {
+  const dg = (x) => String(x || '').replace(/\D/g, ''); if (dg(phone).slice(-10) === dg(CONTACT_PHONE).slice(-10)) return true;
+  const max = licLimit('wa'); if (!max) return true; const st = app.licState || {}; const n = (st.wa && st.wa.n) || 0;
+  if (n >= max) { toast(`وصلت للحد الشهري لرسائل الواتساب (${max} رسالة). للزيادة تواصل مع ${CONTACT_NAME}.`, 'err'); return false; }
+  st.wa = { m: todayStr().slice(0, 7), n: n + 1 }; app.licState = st; writeLic(st); return true;
+}
+async function activateCode(raw) {
+  const code = String(raw || '').trim().replace(/\s+/g, ''); if (app.lic && app.lic.state === 'tamper') return { ok: false, message: 'تاريخ الجهاز غير صحيح. اضبط التاريخ والوقت ثم أعد تشغيل البرنامج.' };
+  const p = await verifyLicense(code); if (!p) return { ok: false, message: 'كود التفعيل غير صالح أو تم تعديله. انسخه كاملًا كما وصلك.' };
+  const dev = await getDevice(); if (p.dev !== dev.id) return { ok: false, message: 'هذا الكود مخصص لجهاز آخر ولا يعمل على هذا الجهاز.' };
+  if (p.st && p.st > todayStr()) return { ok: false, message: `هذا الكود يبدأ سريانه بتاريخ ${formatDate(p.st)}. فعّله في هذا التاريخ أو بعده.` };
+  if (p.exp < todayStr()) return { ok: false, message: `انتهت صلاحية هذا الكود بتاريخ ${formatDate(p.exp)}.` };
+  const st = await readLic(); if (st.license === code) return { ok: false, message: 'هذا الكود مفعّل بالفعل على هذا الجهاز.' };
+  if ((st.used || []).includes(p.sn)) return { ok: false, message: 'هذا الكود استُخدم من قبل ولا يمكن استخدامه مرة أخرى.' };
+  st.license = code; st.used = [...(st.used || []), p.sn]; await writeLic(st); await loadLicense();
+  return { ok: true, message: `تم تفعيل الاشتراك (${planLabel()}) حتى ${formatDate(p.exp)}.` };
+}
+async function buildRequestText(center, phone) {
+  const dev = await getDevice(); const d = window.nurseryDesktop; const info = d && d.getInfo ? await d.getInfo().catch(() => null) : null; const ver = info ? info.version : APP_VERSION;
+  const req = { d: dev.id, h: dev.host, o: dev.os, c: center, p: phone, v: ver, t: todayStr(), s: app.lic ? app.lic.state : '' };
+  return ['📩 طلب اشتراك — برنامج إدارة الحضانة', `المنشأة: ${center || '—'}`, `الهاتف: ${phone || '—'}`, `رقم الجهاز: ${dev.id}`, `اسم الجهاز: ${dev.host || '—'}`, `النظام: ${dev.os || '—'}`, `إصدار البرنامج: ${ver}`, `الحالة الحالية: ${planLabel()}`, '', 'كود الطلب (لا تعدّله):', `NMREQ1.${b64uEnc(new TextEncoder().encode(JSON.stringify(req)))}`].join('\n');
+}
+function requestBox() {
+  const center = h('input', { type: 'text', value: app.settings.centerName || '', placeholder: 'اسم المنشأة', 'aria-label': 'اسم المنشأة' }), phone = h('input', { type: 'tel', dir: 'ltr', value: app.settings.phone || '', placeholder: 'رقم الهاتف', 'aria-label': 'رقم الهاتف' });
+  return h('div', { class: 'stack' }, h('div', { class: 'row' }, center, phone), btn('📩 طلب اشتراك عبر واتساب', async () => { if (!hasText(center.value) || !hasText(phone.value)) { toast('اكتب اسم المنشأة ورقم الهاتف', 'err'); return; } openWhatsApp(CONTACT_PHONE, await buildRequestText(center.value.trim(), phone.value.trim())); }));
+}
+function copyBtn(text, label = 'نسخ') { return btn(label, async () => { try { await navigator.clipboard.writeText(text); toast('تم النسخ'); } catch { toast('تعذر النسخ', 'err'); } }, 'btn-secondary btn-sm'); }
+function activationBox(onDone) {
+  const ta = h('textarea', { rows: 3, dir: 'ltr', placeholder: 'NM2.xxxxx.yyyyy', 'aria-label': 'كود التفعيل' }), msg = h('p', { class: 'small', role: 'status' });
+  return h('div', { class: 'stack' }, h('label', {}, 'كود التفعيل'), ta, h('div', { class: 'row' }, btn('تفعيل الكود', async () => { const r = await activateCode(ta.value); msg.textContent = r.message; msg.style.color = r.ok ? 'var(--ok)' : 'var(--er)'; if (r.ok) { toast(r.message); if (onDone) onDone(); } })), msg);
+}
+function licenseGate() {
+  if (!lockedState()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const L = app.lic; const t = { trial_expired: ['انتهت الفترة التجريبية', `انتهت الفترة التجريبية (${TRIAL_DAYS} أيام). لمتابعة الاستخدام فعّل اشتراكك.`], expired: ['انتهى اشتراكك', `انتهى الاشتراك بتاريخ ${formatDate(L.exp)}. جدّد اشتراكك لمتابعة الاستخدام.`], tamper: ['تاريخ الجهاز غير صحيح', 'تم اكتشاف تغيير في تاريخ الجهاز. اضبط التاريخ والوقت على الصحيح ثم أعد تشغيل البرنامج.'] }[L.state];
+    const ov = h('div', { class: 'lic-ov', role: 'dialog', 'aria-modal': 'true' }); const done = () => { ov.remove(); resolve(); };
+    ov.append(h('div', { class: 'lic-card stack' }, h('h2', {}, `🔒 ${t[0]}`), h('p', {}, t[1]), alertBox('بياناتك محفوظة بالكامل ولن تُحذف. بعد التفعيل ستجد كل شيء كما تركته.'),
+      h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'small muted' }, 'رقم جهازك:'), h('b', { class: 'num', dir: 'ltr' }, L.dev.id), copyBtn(L.dev.id)),
+      L.state === 'tamper' ? null : h('div', { class: 'stack' }, h('h3', {}, '1) اطلب الاشتراك'), requestBox(), h('h3', {}, '2) فعّل الكود الذي سيصلك'), activationBox(async () => { await refreshShell(); done(); })),
+      h('div', { class: 'row' }, btn('💾 تنزيل نسخة احتياطية من بياناتي', async () => { try { downloadText(`nursery-backup-${todayStr()}.json`, JSON.stringify(await exportBackup(app.adapter))); } catch (e) { toastError(e); } }, 'btn-secondary')),
+      h('p', { class: 'small muted' }, 'للاشتراك والدعم الفني: ', h('b', {}, CONTACT_NAME), ' · ', h('bdi', { dir: 'ltr' }, CONTACT_PHONE))));
+    document.body.append(ov);
+  });
+}
+const curActor = () => (app.user && app.user.name) || 'المدير';
+const canRoute = (k) => { const r = (app.user && app.user.role) || 'manager'; return r === 'manager' || (ROLE_ROUTES[r] || []).includes(k); };
+function proLock(key) {
+  const name = PRO_FEATURES[key] || 'هذه الميزة';
+  return h('div', { class: 'stack' }, pageHead(`🔒 ${name}`, 'غير مفعّلة في اشتراكك الحالي'), card(null, h('p', {}, `«${name}» غير مفعّلة في اشتراكك الحالي. للترقية أو تفعيلها تواصل مع ${CONTACT_NAME}.`),
+    h('div', { class: 'row' }, btn('تواصل عبر واتساب', () => openWhatsApp(CONTACT_PHONE, `السلام عليكم، أرغب في تفعيل ميزة «${name}» في برنامج إدارة الحضانة${app.settings.centerName ? ` (${app.settings.centerName})` : ''}`)), h('a', { class: 'btn btn-secondary', href: '#/settings/support' }, 'الاشتراك والتفعيل'))));
+}
+function guardRoute(key, handler) { return (ctx) => (!canRoute(key) ? emptyBox('ليس لديك صلاحية لفتح هذه الصفحة') : PRO_ROUTES.includes(key) && !hasFeat(key) ? proLock(key) : handler(ctx)); }
+function navList() {
+  const out = []; let pend = null;
+  for (const n of NAV) { if (typeof n === 'string') { pend = n; continue; } if (!canRoute(n[0])) continue; if (pend) { out.push(pend); pend = null; } out.push(n); }
+  return out;
+}
+async function touchSettings(patch) {
+  const cur = (await app.adapter.get('settings', 'main')) || { ...DEFAULT_SETTINGS };
+  await app.adapter.put('settings', { ...cur, ...patch, id: 'main' }); app.settings = { ...app.settings, ...patch };
+}
+async function loadUsers() { app.users = (await app.adapter.all('users')).filter((u) => u.status !== 'inactive'); }
+
+/* ---- سجل الأخطاء المحلي + تقرير الدعم ---- */
+const ERRKEY = 'nm_errlog';
+function readErrs() { try { return JSON.parse(localStorage.getItem(ERRKEY) || '[]'); } catch { return []; } }
+function logErr(kind, e) {
+  try { const a = readErrs(); a.push({ t: nowIso(), k: kind, m: String((e && e.message) || e).slice(0, 300), s: String((e && e.stack) || '').slice(0, 500), r: location.hash }); localStorage.setItem(ERRKEY, JSON.stringify(a.slice(-50))); } catch { /* ignore */ }
+}
+window.addEventListener('error', (ev) => logErr('error', ev.error || ev.message));
+window.addEventListener('unhandledrejection', (ev) => logErr('promise', ev.reason));
+async function buildSupportReport() {
+  const counts = []; for (const s of STORES) { try { counts.push(`${s}: ${(await app.adapter.all(s)).length}`); } catch { /* ignore */ } }
+  const d = window.nurseryDesktop; const info = d && d.getInfo ? await d.getInfo().catch(() => null) : null; const errs = readErrs().slice(-20);
+  return [`تقرير دعم — ${app.settings.centerName || 'بدون اسم'}`, `التاريخ: ${nowIso()}`, `الإصدار: ${info ? info.version : APP_VERSION + ' (متصفح)'}`, `الباقة: ${planLabel()}${app.lic && app.lic.exp ? ` (حتى ${app.lic.exp})` : ''}${app.lic && app.lic.dev ? ` — الجهاز: ${app.lic.dev.id}` : ''}`,
+    `المستخدم: ${curActor()} (${ROLES[(app.user && app.user.role) || 'manager']})`, `آخر نسخة احتياطية: ${app.settings.lastBackupAt || 'لا يوجد'}`, `السجلات: ${counts.join(' | ')}`, `النظام: ${navigator.userAgent}`, '', `آخر الأخطاء (${errs.length}):`,
+    ...errs.map((x) => `- [${x.t}] ${x.k} @${x.r} : ${x.m}${x.s ? `\n    ${x.s.replace(/\n/g, '\n    ')}` : ''}`)].join('\n');
+}
+function supportReportCard() {
+  const n = readErrs().length;
+  return card('سجل الأخطاء والدعم الفني', h('p', { class: 'small muted' }, `الأخطاء المسجّلة على هذا الجهاز: ${n}. لا يتم إرسال أي شيء تلقائيًا؛ التقرير يُحفظ كملف وتقرر أنت إرساله.`),
+    h('div', { class: 'row' }, btn('📨 تجهيز تقرير للدعم', async () => { const t = await buildSupportReport(); downloadText(`support-report-${todayStr()}.txt`, t, 'text/plain'); toast('تم حفظ التقرير. أرسله لنا عبر واتساب'); openWhatsApp(CONTACT_PHONE, `السلام عليكم، عندي مشكلة في برنامج الحضانة. ${t.slice(0, 700)}`); }),
+      btn('مسح السجل', () => { try { localStorage.removeItem(ERRKEY); } catch { /* ignore */ } toast('تم مسح السجل'); }, 'btn-secondary')));
+}
+
+/* ---- الترخيص (UI) ---- */
+async function licenseCard(ctx) {
+  const L = app.lic || {}; const kids = (await ctx.adapter.all('children')).filter((c) => c.status === 'active').length; const users = (await ctx.adapter.all('users')).filter((u) => u.status !== 'inactive').length + 1;
+  const mu = licLimit('mu'), mc = licLimit('mc'), wa = licLimit('wa'); const used = (a, m) => `${a} / ${m || 'بلا حد'}`;
+  const stBadge = L.state === 'active' ? badge(L.plan === 'pro' ? 'احترافي — ساري' : 'أساسي — ساري', 'ok') : L.state === 'trial' ? badge(`تجريبي — باقي ${L.trialLeft} يوم`, 'wn') : badge(planLabel(), 'er');
+  const feats = L.state === 'trial' ? 'كل الميزات (فترة تجريبية)' : L.state === 'active' ? (L.plan === 'pro' ? 'كل الميزات' : ((L.feat || []).map((k) => PRO_FEATURES[k]).filter(Boolean).join('، ') || 'الميزات الأساسية فقط')) : '—';
+  return card('الاشتراك والتفعيل', h('dl', { class: 'kv' }, h('dt', {}, 'الحالة'), h('dd', {}, stBadge), h('dt', {}, 'ينتهي في'), h('dd', {}, L.state === 'active' ? `${formatDate(L.exp)} (باقي ${L.daysLeft} يوم)` : '—'), h('dt', {}, 'مسجّل باسم'), h('dd', {}, L.center ? `${L.center}${L.br ? ` — ${L.br}` : ''}` : '—'),
+    h('dt', {}, 'الأطفال'), h('dd', {}, used(kids, mc)), h('dt', {}, 'المستخدمون (شامل المدير)'), h('dd', {}, used(users, mu)), h('dt', {}, 'رسائل الواتساب هذا الشهر'), h('dd', {}, used((app.licState && app.licState.wa && app.licState.wa.n) || 0, wa)), h('dt', {}, 'الميزات المفعّلة'), h('dd', {}, feats),
+    h('dt', {}, 'رقم الجهاز'), h('dd', {}, h('div', { class: 'row', style: 'align-items:center' }, h('b', { class: 'num', dir: 'ltr' }, (L.dev && L.dev.id) || '—'), L.dev ? copyBtn(L.dev.id) : null))),
+    L.state === 'active' && L.daysLeft <= 14 ? alertBox(`ينتهي اشتراكك خلال ${L.daysLeft} يوم. اطلب التجديد من الأسفل.`, 'wn') : null,
+    h('h3', {}, 'طلب اشتراك / تجديد'), h('p', { class: 'small muted' }, 'سيصلنا اسم منشأتك ورقم جهازك تلقائيًا في رسالة واتساب، وسنرسل لك كود التفعيل الخاص بجهازك.'), requestBox(),
+    h('h3', {}, 'تفعيل كود'), activationBox(async () => { await ctx.refreshShell(); ctx.rerender(); }));
+}
+
+/* ---- المستخدمون والصلاحيات ---- */
+async function usersTab(ctx) {
+  if (!ctx.settings.pinHash) return card('المستخدمون والصلاحيات', alertBox('عيّن رقمًا سريًا للمدير أولًا من تبويب «الأمان والمظهر»، ثم أضف المستخدمين.', 'wn'));
+  const users = (await ctx.adapter.all('users')).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const edit = (u) => {
+    const form = buildForm([{ name: 'name', label: 'الاسم', type: 'text', required: true, full: true }, { name: 'role', label: 'الدور', type: 'select', required: true, options: Object.entries(ROLES).map(([value, label]) => ({ value, label })) },
+      { name: 'status', label: 'الحالة', type: 'select', required: true, options: [{ value: 'active', label: 'نشط' }, { value: 'inactive', label: 'موقوف' }] }, { name: 'pin', label: u ? 'رقم سري جديد (اتركه فارغًا ليبقى كما هو)' : 'الرقم السري (4 إلى 8 أرقام)', type: 'password', ltr: true, required: !u }], { status: 'active', role: 'reception', ...(u || {}), pin: '' });
+    return openDialog({ title: u ? 'تعديل مستخدم' : 'مستخدم جديد', body: h('div', { class: 'stack' }, form.el, alertBox('مدير: كل الصلاحيات. حسابات: الاشتراكات والمصروفات والمرتبات والتقارير. استقبال: الوصول والانصراف والأطفال والرسائل والحوادث.')), actions: [{ label: 'حفظ', onClick: async ({ close }) => {
+      const { values: v } = form.read(); const er = {}; if (!hasText(v.name)) er.name = 'الاسم مطلوب'; if (!ROLES[v.role]) er.role = 'اختر الدور'; const pin = latin(v.pin || '');
+      if ((!u || pin) && !/^\d{4,8}$/.test(pin)) er.pin = 'الرقم السري من 4 إلى 8 أرقام'; if (Object.keys(er).length) { form.showErrors(er); return false; }
+      const rec = { ...(u || { id: newId('usr'), createdAt: nowIso() }), name: v.name, role: v.role, status: v.status, updatedAt: nowIso() }; if (pin) { rec.pinSalt = newId('s'); rec.pinHash = await sha(pin, rec.pinSalt); }
+      await ctx.adapter.tx(['users', 'audit'], async (t) => { await t.put('users', rec); await audit(t, u ? 'update' : 'create', 'users', rec.id, `${u ? 'تعديل' : 'إضافة'} مستخدم: ${rec.name} (${ROLES[rec.role]})`); });
+      toast('تم الحفظ'); close(true); ctx.rerender(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+  };
+  return card('المستخدمون والصلاحيات', h('p', { class: 'small muted' }, 'عند وجود مستخدمين تظهر شاشة اختيار المستخدم عند فتح البرنامج، ويُسجَّل اسم من أجرى كل عملية في «سجل العمليات».'), h('div', { class: 'row' }, btn('+ مستخدم جديد', () => { const mu = licLimit('mu'); if (mu && users.filter((x) => x.status !== 'inactive').length + 1 >= mu) { toast(`وصلت للحد الأقصى للمستخدمين في اشتراكك (${mu} شامل المدير). للزيادة تواصل مع ${CONTACT_NAME}.`, 'err'); return; } edit(null); })),
+    dataTable({ columns: [['name', 'الاسم', 'text'], { label: 'الدور', render: (r) => ROLES[r.role] }, { label: 'الحالة', render: (r) => badge(r.status === 'active' ? 'نشط' : 'موقوف', r.status === 'active' ? 'ok' : 'gy') }, { label: 'إجراءات', render: (r) => btn('تعديل', () => edit(r), 'btn-secondary btn-sm') }], rows: users, empty: 'لا يوجد مستخدمون بعد — الدخول بالرقم السري للمدير فقط' }));
+}
+
+/* ---- النسخ الاحتياطي التلقائي ---- */
+async function autoBackup(reason = 'auto', { force = false } = {}) {
+  const d = window.nurseryDesktop; if (!d || !d.backupWrite || !app.adapter || app.adapter.volatile) return null;
+  const last = app.settings.lastBackupAt; if (!force && last && Date.now() - Date.parse(last) < 10 * 60e3) return null;
+  const data = await exportBackup(app.adapter); const tm = new Date(); const stamp = `${todayStr()}_${pad(tm.getHours())}${pad(tm.getMinutes())}`;
+  const r = await d.backupWrite({ name: `nursery-${reason === 'pre-update' ? 'pre-update' : 'backup'}-${stamp}.json`, content: JSON.stringify(data) });
+  if (r && r.ok) { await touchSettings({ lastBackupAt: nowIso(), lastBackupExternal: !!r.external }); if (window.nurseryDesktop.backupInfo) app.bk = await window.nurseryDesktop.backupInfo().catch(() => app.bk); }
+  return r;
+}
+function backupAlert() {
+  const d = window.nurseryDesktop; if (!d || !d.backupInfo || !app.bk) return null;
+  if (!app.bk.folder) return 'لم تختر فولدر خارجي للنسخ الاحتياطي (فلاشة أو درايف) — النسخ الحالية داخل الجهاز فقط.';
+  const last = app.settings.lastBackupAt; if (!last) return 'لم تُؤخذ نسخة احتياطية بعد.';
+  const days = (Date.now() - Date.parse(last)) / 864e5; return days > 3 ? `آخر نسخة احتياطية منذ ${Math.floor(days)} أيام.` : null;
+}
+function autoBackupCard(ctx) {
+  const d = window.nurseryDesktop; if (!d || !d.backupInfo) return card('النسخ الاحتياطي التلقائي', h('p', { class: 'small muted' }, 'متاح في برنامج ويندوز المثبّت. من المتصفح استخدم التنزيل اليدوي.'));
+  const bk = app.bk || {}; const msg = h('p', { class: 'small', role: 'status' }); const last = ctx.settings.lastBackupAt;
+  return card('النسخ الاحتياطي التلقائي', h('p', { class: 'small muted' }, 'يأخذ البرنامج نسخة تلقائيًا كل يوم وعند الإغلاق وقبل أي تحديث، ويحتفظ بآخر 30 نسخة. اختر فولدر على فلاشة أو درايف خارجي لحماية أكبر.'),
+    h('dl', { class: 'kv' }, h('dt', {}, 'الفولدر'), h('dd', {}, bk.folder ? h('bdi', { dir: 'ltr' }, bk.folder) : badge('لم يُحدَّد — تُحفظ داخل الجهاز فقط', 'wn')), h('dt', {}, 'آخر نسخة'), h('dd', {}, last ? formatDateTime(last) : '—')),
+    h('div', { class: 'row' }, btn('اختيار فولدر النسخ', async () => { const r = await d.backupChoose(); if (r && r.ok) { app.bk = await d.backupInfo(); toast('تم اختيار الفولدر'); ctx.rerender(); } }), btn('نسخة الآن', async () => { try { const r = await autoBackup('manual', { force: true }); msg.textContent = r && r.ok ? `تم الحفظ: ${r.path}` : 'تعذر الحفظ'; if (r && r.warn) msg.append(h('br'), r.warn); } catch (e) { toastError(e); } }, 'btn-secondary')), msg);
+}
+
+/* ---- ما الجديد ---- */
+const CHANGELOG = [{ v: '1.5.0', date: '2026-12-02', items: ['نظام اشتراك جديد: تجربة 7 أيام بكل الميزات ثم تفعيل بكود خاص بجهازك', 'رقم الجهاز وطلب الاشتراك عبر واتساب بضغطة واحدة', 'حدود حسب الاشتراك: عدد الأطفال والمستخدمين ورسائل الواتساب', 'ميزات إضافية يمكن فتحها لعميل بعينه', 'الكود مربوط بجهازك ويُستخدم مرة واحدة، وقد يبدأ سريانه في تاريخ محدد']}, { v: '1.1.0', date: '2026-11-30', items: ['نسخ احتياطي تلقائي يومي وعند الإغلاق وقبل التحديث مع اختيار فولدر خارجي', 'مستخدمون بصلاحيات (مدير / حسابات / استقبال) وسجل بمن أجرى كل عملية', 'السجل الصحي للأطفال وتنبيهات التطعيمات', 'صور وأكواد للمفوّضين بالاستلام والتحقق وقت التسليم', 'خطط الأقساط مع التذكير بالواتساب', 'سجل الحوادث وقايمة الانتظار والتسجيل', 'قايمة الطعام والمواصلات والمخزون', 'استيراد وتصدير Excel ولوحة مؤشرات الأداء', 'معالج بدء الاستخدام وتقرير الدعم الفني']}];
+function whatsNewDialog(entry) { return openDialog({ title: `ما الجديد في الإصدار ${entry.v}`, body: h('div', { class: 'stack' }, h('ul', {}, entry.items.map((i) => h('li', {}, i))), h('p', { class: 'small muted' }, 'بياناتك كما هي ولم تتأثر بالتحديث.')), actions: [{ label: 'حسنًا', value: true }] }); }
+async function maybeWhatsNew() {
+  const d = window.nurseryDesktop; const info = d && d.getInfo ? await d.getInfo().catch(() => null) : null; const ver = info ? info.version : APP_VERSION;
+  if (app.settings.lastSeenVersion === ver) return; const entry = CHANGELOG.find((c) => c.v === ver);
+  const fresh = !app.settings.centerName && !(app.settings.setupDone); await touchSettings({ lastSeenVersion: ver }); if (entry && !fresh) whatsNewDialog(entry);
+}
+
+/* ---- Excel (xlsx) بدون مكتبات ---- */
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0; const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = Uint8Array.from([0x50, 0x4b, 3, 4, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), 0, 0]); parts.push(lh, nm, f.data);
+    central.push(Uint8Array.from([0x50, 0x4b, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(sz), ...u32(sz), ...u16(nm.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(off)]), nm); off += lh.length + nm.length + sz;
+  }
+  const cdSize = central.reduce((s, x) => s + x.length, 0);
+  const end = Uint8Array.from([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(cdSize), ...u32(off), 0, 0]);
+  return new Blob([...parts, ...central, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xmlEsc = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const colName = (i) => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+function sheetXml(headers, rows) {
+  const cell = (v, r, c) => { const ref = colName(c) + r; if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`; if (v == null || v === '') return ''; return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`; };
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><sheetData>${[headers, ...rows].map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cell(v, i + 1, c)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+}
+function buildXlsx(sheets) {
+  const enc = new TextEncoder(); const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const files = [{ name: '[Content_Types].xml', data: enc.encode(`${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`) },
+    { name: '_rels/.rels', data: enc.encode(`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: 'xl/workbook.xml', data: enc.encode(`${X}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xmlEsc(String(s.name).replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`) },
+    { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(`${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`) },
+    ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: enc.encode(sheetXml(s.headers, s.rows)) }))];
+  return zipStore(files);
+}
+function downloadBlob(filename, blob) { const url = URL.createObjectURL(blob); const a = h('a', { href: url, download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+function exportXlsx(filename, sheets) { if (!hasFeat('excel')) { toast('تصدير Excel غير مفعّل في اشتراكك الحالي', 'err'); return; } downloadBlob(filename, buildXlsx(sheets)); toast('تم تصدير الملف'); }
+const money2 = (m) => (m == null ? '' : Number(m) / 100);
+function childrenSheet(snap) {
+  return { name: 'الأطفال', headers: ['الكود', 'الاسم', 'النوع', 'تاريخ الميلاد', 'المجموعة', 'ولي الأمر', 'الهاتف', 'ولي أمر ثانٍ', 'هاتف 2', 'الاشتراك الشهري', 'تاريخ الالتحاق', 'الحالة', 'حساسية', 'المتبقي'],
+    rows: snap.children.map((c) => [c.code, c.name, GENDERS[c.gender] || '', c.birthDate || '', nm(snap, 'groups', c.groupId), c.guardianName, c.guardianPhone, c.guardian2Name || '', c.guardian2Phone || '', money2(c.monthlyFee), c.joinDate || '', STATUS.children[c.status] || '', c.allergies || '', money2(balanceOf(snap, c.id))]) };
+}
+async function exportAllXlsx(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const cn = (id) => nm(snap, 'children', id);
+  exportXlsx(`nursery-data-${todayStr()}.xlsx`, [childrenSheet(snap),
+    { name: 'الفواتير', headers: ['الرقم', 'الطفل', 'الوصف', 'الإصدار', 'الاستحقاق', 'المبلغ', 'المسدّد', 'المتبقي', 'الحالة'], rows: snap.invoices.map((i) => { const b = snap.balances.get(i.id); return [i.number, cn(i.childId), i.description, i.issueDate, i.dueDate, money2(i.amount), b ? money2(b.paid) : '', b ? money2(b.balance) : '', i.status === 'void' ? 'ملغاة' : 'سارية']; }) },
+    { name: 'الإيصالات', headers: ['الرقم', 'التاريخ', 'الطفل', 'الوسيلة', 'المبلغ', 'الحالة'], rows: snap.payments.map((p) => [p.number, p.date, cn(p.childId), p.method, money2(p.amount), p.status === 'reversed' ? 'معكوس' : 'ساري']) },
+    { name: 'المصروفات', headers: ['الرقم', 'التاريخ', 'التصنيف', 'الجهة', 'الوسيلة', 'المبلغ', 'الحالة'], rows: snap.expenses.map((e) => [e.number, e.date, e.category, e.payee, e.method, money2(e.amount), e.status === 'void' ? 'ملغى' : 'ساري']) }]);
+}
+function exportCard(ctx) {
+  return card('تصدير البيانات إلى Excel', h('p', { class: 'small muted' }, 'ملف Excel واحد فيه أوراق: الأطفال، الفواتير، الإيصالات، المصروفات.'), h('div', { class: 'row' }, btn(`📤 تصدير Excel${hasFeat('excel') ? '' : ' 🔒'}`, () => exportAllXlsx(ctx))));
+}
+async function inflateRaw(u8) { const ds = new DecompressionStream('deflate-raw'); const w = ds.writable.getWriter(); w.write(u8); w.close(); return new Uint8Array(await new Response(ds.readable).arrayBuffer()); }
+async function unzipXlsx(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf); let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('ملف Excel غير صالح');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = {};
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl; if (!/^xl\/(worksheets\/sheet\d+\.xml|sharedStrings\.xml)$/.test(name)) continue;
+    const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + csz); out[name] = new TextDecoder().decode(method === 0 ? raw : await inflateRaw(raw));
+  }
+  return out;
+}
+async function xlsxToRows(file) {
+  const files = await unzipXlsx(await file.arrayBuffer()); const sn = Object.keys(files).filter((k) => /worksheets\/sheet\d+\.xml$/.test(k)).sort()[0]; if (!sn) throw new Error('لا توجد ورقة بيانات في الملف');
+  const P = (x) => new DOMParser().parseFromString(x, 'text/xml'); const ss = files['xl/sharedStrings.xml'] ? [...P(files['xl/sharedStrings.xml']).getElementsByTagName('si')].map((si) => [...si.getElementsByTagName('t')].map((t) => t.textContent).join('')) : [];
+  const rows = [];
+  for (const r of P(files[sn]).getElementsByTagName('row')) {
+    const row = []; for (const c of r.getElementsByTagName('c')) {
+      let ci = 0; for (const ch of (c.getAttribute('r') || '').replace(/\d/g, '')) ci = ci * 26 + ch.charCodeAt(0) - 64; ci--; const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
+      row[ci] = t === 's' ? ss[+(v && v.textContent)] ?? '' : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map((x) => x.textContent).join('') : v ? v.textContent : '';
+    }
+    for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = ''; if (row.some((x) => String(x).trim())) rows.push(row);
+  }
+  const head = (rows[0] || []).map((x) => String(x));
+  return rows.map((r, ri) => (ri === 0 ? r : r.map((v, ci) => { const hd = head[ci] || ''; v = String(v);
+    if (/تاريخ|ميلاد|date|birth|الالتحاق/i.test(hd) && /^\d{4,6}(\.\d+)?$/.test(v) && +v > 10000 && +v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5).toISOString().slice(0, 10);
+    if (/هاتف|موبايل|phone|mobile/i.test(hd) && /^1\d{9}$/.test(v)) return `0${v}`; return v; })));
+}
+async function readTable(f) {
+  try { if (/\.xlsx$/i.test(f.name)) { if (!hasFeat('excel')) throw new Error('استيراد ملفات Excel غير مفعّل في اشتراكك. احفظ الملف بصيغة CSV وجرّب مرة أخرى.'); return await xlsxToRows(f); } return parseCsv(await readFileText(f)); }
+  catch (e) { toastError(e); return []; }
+}
+
+/* ---- معالج بدء الاستخدام ---- */
+function openWizard() {
+  const host = h('div', { class: 'stack' }); let step = 0; const data = {};
+  const close = () => host.closest('dialog')?.querySelector('.dlg-head button')?.click();
+  const steps = [
+    { t: 'بيانات الحضانة', f: [{ name: 'centerName', label: 'اسم الحضانة', type: 'text', required: true, full: true }, { name: 'ownerName', label: 'اسم المدير/ة', type: 'text' }, { name: 'phone', label: 'هاتف الحضانة', type: 'tel' }, { name: 'address', label: 'العنوان', type: 'text', full: true },
+      { name: 'logo', label: 'شعار الحضانة (اختياري)', type: 'custom', build: () => { const i = h('input', { type: 'file', accept: 'image/*', 'aria-label': 'شعار' }); return { el: i, read: () => i.files[0] || null }; } }] },
+    { t: 'الرسوم والمواعيد', f: [{ name: 'registrationFee', label: 'رسوم التسجيل (ج.م)', type: 'money', allowZero: true }, { name: 'dueDay', label: 'يوم استحقاق الاشتراك من كل شهر', type: 'number', hint: 'من 1 إلى 28' }, { name: 'siblingPct', label: 'خصم الإخوة %', type: 'number', hint: 'اتركه فارغًا إن لم يوجد' }] },
+    { t: 'أول مجموعة', f: [{ name: 'gname', label: 'اسم المجموعة', type: 'text', full: true, hint: 'مثال: تودلرز' }, { name: 'minYears', label: 'العمر من (سنوات)', type: 'number' }, { name: 'maxYears', label: 'إلى (سنوات)', type: 'number' }, { name: 'capacity', label: 'السعة', type: 'number' }, { name: 'openTime', label: 'وقت الفتح', type: 'time' }, { name: 'closeTime', label: 'وقت الإغلاق', type: 'time' }] },
+  ];
+  const defs = [{ dueDay: 10, registrationFee: 0, siblingPct: 0 }, { dueDay: 10, siblingPct: 0 }, { gname: '', minYears: 2, maxYears: 3, capacity: 12, openTime: '07:30', closeTime: '15:00' }];
+  const draw = () => {
+    host.replaceChildren(); const bar = h('div', { class: 'row small muted' }, `الخطوة ${step + 1} من 4`);
+    if (step < 3) {
+      const s = steps[step]; const form = buildForm(s.f, { ...defs[step], ...data });
+      host.append(bar, h('h3', {}, s.t), form.el, h('div', { class: 'row' }, step ? btn('رجوع', () => { step--; draw(); }, 'btn-secondary') : null, btn('التالي', async () => {
+        const { values: v, errors } = form.read(); if (step === 0 && !hasText(v.centerName)) errors.centerName = 'اسم الحضانة مطلوب'; if (step === 1 && v.dueDay != null && (v.dueDay < 1 || v.dueDay > 28)) errors.dueDay = 'من 1 إلى 28';
+        if (step === 1 && v.siblingPct != null && v.siblingPct > 100) errors.siblingPct = 'من 0 إلى 100'; if (Object.keys(errors).length) { form.showErrors(errors); return; } Object.assign(data, v); step++; draw(); }), btn('تخطي هذه الخطوة', () => { step++; draw(); }, 'btn-secondary')));
+    } else {
+      host.append(bar, h('h3', {}, 'إضافة الأطفال'), h('p', { class: 'small muted' }, 'يمكنك استيراد الأطفال من ملف Excel أو CSV الآن، أو إضافتهم يدويًا لاحقًا من صفحة «الأطفال».'),
+        h('div', { class: 'row' }, btn('📥 استيراد من Excel / CSV', async () => { await finish(false); const snap = await loadSnapshot(app.adapter); if (!snap.groups.length) { toast('أضف مجموعة أولًا من صفحة المجموعات', 'err'); return; } await openImportDialog({ adapter: app.adapter, rerender: () => location.reload() }, snap); }, 'btn-secondary'), btn('تنزيل نموذج ملف', () => downloadText('children-template.csv', toCsv(['الاسم', 'تاريخ الميلاد', 'النوع', 'المجموعة', 'ولي الأمر', 'الهاتف', 'الاشتراك', 'تاريخ الالتحاق', 'حساسية'], [['أحمد محمد علي', '2023-05-14', 'ذكر', data.gname || 'تودلرز', 'محمد علي', '01000000000', '2000', todayStr(), '']]), 'text/csv'), 'btn-secondary')),
+        h('div', { class: 'row' }, btn('رجوع', () => { step--; draw(); }, 'btn-secondary'), btn('إنهاء وبدء الاستخدام', async () => { await finish(true); }, '')));
+    }
+  };
+  let saved = false;
+  const finish = async (closeIt) => {
+    if (!saved) {
+      saved = true; const patch = { setupDone: true };
+      for (const k of ['centerName', 'ownerName', 'phone', 'address']) if (hasText(data[k])) patch[k] = data[k];
+      if (data.registrationFee != null) patch.registrationFee = data.registrationFee; if (data.dueDay != null) patch.dueDay = data.dueDay; if (data.siblingPct != null) patch.siblingPct = data.siblingPct;
+      if (data.logo) { try { patch.logo = await fileToLogo(data.logo); } catch (e) { toastError(e); } }
+      await saveSettings(app.adapter, patch, 'إعداد الحضانة (معالج البدء)');
+      if (hasText(data.gname)) { try { await saveEntity(app.adapter, 'groups', { name: data.gname, minYears: data.minYears ?? 2, maxYears: data.maxYears ?? 3, capacity: data.capacity ?? 12, openTime: data.openTime || '07:30', closeTime: data.closeTime || '15:00', status: 'active' }); } catch (e) { toastError(e); } }
+      await refreshShell();
+    }
+    if (closeIt) { close(); toast('تم الإعداد. بالتوفيق!'); location.hash = '#/dashboard'; location.reload(); }
+  };
+  draw();
+  return openDialog({ title: 'مرحبًا بك في برنامج إدارة الحضانة 👋', wide: true, body: host, actions: [{ label: 'تخطي المعالج', kind: 'secondary', value: false, onClick: async () => { if (!saved) await touchSettings({ setupDone: true }); return true; } }] });
+}
+async function maybeWizard() {
+  if (app.settings.setupDone) return;
+  if (app.settings.centerName || (await app.adapter.all('children')).length) { await touchSettings({ setupDone: true }); return; }
+  openWizard();
+}
+
+/* ---- تشغيل الإضافات بعد الإقلاع ---- */
+function startExtras() {
+  const d = window.nurseryDesktop;
+  if (d && d.backupWrite) {
+    const due = () => { const l = app.settings.lastBackupAt; return !l || Date.now() - Date.parse(l) > 20 * 3600e3; };
+    setTimeout(() => { if (due()) autoBackup('auto').catch(logErr.bind(null, 'backup')); }, 20000);
+    setInterval(() => { if (due()) autoBackup('auto').catch(logErr.bind(null, 'backup')); }, 30 * 60e3);
+    d.onBeforeClose(async () => { try { await autoBackup('auto'); } catch (e) { logErr('backup', e); } d.closeReady(); });
+  }
+  maybeWizard().then(() => maybeWhatsNew()).catch((e) => logErr('startup', e));
+}
+
+/* =====================================================================
+   EXT 2: الحوادث، قايمة الانتظار، الأقساط، المواصلات، المخزون، الطعام، المؤشرات، السجل الصحي، المفوّضون
+   ===================================================================== */
+Object.assign(validators, {
+  incidents(r) { const e = {}; if (!hasText(r.name)) e.name = 'عنوان الحادثة مطلوب'; if (!r.childId) e.childId = 'اختر الطفل'; if (!isDate(r.date)) e.date = 'تاريخ غير صالح'; if (!hasText(r.type)) e.type = 'اختر النوع'; return e; },
+  waitlist(r) { const e = {}; const n = nameErr(r.name, 'اسم الطفل'); if (n) e.name = n; const p = !hasText(r.guardianPhone) ? 'الهاتف مطلوب' : phoneErr(r.guardianPhone); if (p) e.guardianPhone = p; if (r.birthDate && !isDate(r.birthDate)) e.birthDate = 'تاريخ غير صالح'; if (r.visitDate && !isDate(r.visitDate)) e.visitDate = 'تاريخ غير صالح'; return e; },
+  vehicles(r) { const e = {}; const n = nameErr(r.name, 'اسم الخط / الباص'); if (n) e.name = n; const p = phoneErr(r.driverPhone); if (p) e.driverPhone = p; if (r.capacity != null && (!Number.isInteger(r.capacity) || r.capacity < 1)) e.capacity = 'رقم صحيح أكبر من صفر'; else if (r.capacity != null && (r.childIds || []).length > r.capacity) e.childIds = `عدد الأطفال (${r.childIds.length}) أكبر من السعة`; return e; },
+  inventory(r) { const e = {}; const n = nameErr(r.name, 'اسم الصنف'); if (n) e.name = n; if (!Number.isInteger(r.qty) || r.qty < 0) e.qty = 'كمية صحيحة (0 أو أكثر)'; if (r.minQty != null && (!Number.isInteger(r.minQty) || r.minQty < 0)) e.minQty = 'رقم صحيح'; return e; },
+});
+Object.assign(PREFIX, { incidents: 'inc', waitlist: 'wl', vehicles: 'veh', inventory: 'itm' });
+Object.assign(LABEL, { incidents: 'حادثة', waitlist: 'طلب تسجيل', vehicles: 'مركبة', inventory: 'صنف' });
+
+async function removeRecord(ctx, store, r, label) {
+  if (!(await confirmDialog({ title: `حذف ${label}`, message: `سيتم حذف «${r.name}» نهائيًا.`, confirmLabel: 'حذف', danger: true }))) return;
+  await ctx.adapter.tx([store, 'audit'], async (t) => { await t.del(store, r.id); await audit(t, 'delete', store, r.id, `حذف ${label}: ${r.name}`); }); toast('تم الحذف'); ctx.rerender();
+}
+const activeKids = (snap) => snap.children.filter((c) => c.status === 'active').sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+const kidOpts = (snap, all = false) => (all ? [...snap.children] : activeKids(snap)).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }));
+const tone = (t, m) => badge(t, m[t] || 'gy');
+
+/* ---- سجل الحوادث ---- */
+const INC_TYPES = ['سقوط', 'إصابة / جرح', 'عضّة', 'ارتفاع حرارة / مرض', 'سلوك / شجار', 'حساسية / تفاعل غذائي', 'أخرى'], INC_SEV = ['بسيطة', 'متوسطة', 'خطيرة'];
+async function renderIncidents(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const list = await ctx.adapter.all('incidents');
+  const rows = list.map((r) => ({ ...r, childName: nm(snap, 'children', r.childId) })).sort((a, b) => `${b.date}${b.time || ''}`.localeCompare(`${a.date}${a.time || ''}`));
+  return crudScreen(ctx, { title: 'سجل الحوادث', subtitle: 'توثيق أي حادثة أو إصابة بسيطة وإبلاغ ولي الأمر — يحمي الحضانة ويطمّن الأهل', store: 'incidents', rows, formTitle: 'حادثة', newLabel: '+ تسجيل حادثة', removable: true,
+    defaults: { date: todayStr(), time: nowTime(), severity: 'بسيطة', parentNotified: 'لا' }, search: (r) => `${r.name} ${r.childName} ${r.type}`,
+    fields: [{ name: 'name', label: 'عنوان الحادثة', type: 'text', required: true, full: true }, { name: 'childId', label: 'الطفل', type: 'select', required: true, options: kidOpts(snap, true) }, { name: 'date', label: 'التاريخ', type: 'date', required: true }, { name: 'time', label: 'الوقت', type: 'time' },
+      { name: 'type', label: 'النوع', type: 'select', required: true, options: INC_TYPES.map((x) => ({ value: x, label: x })) }, { name: 'severity', label: 'الخطورة', type: 'select', options: INC_SEV.map((x) => ({ value: x, label: x })) },
+      { name: 'description', label: 'وصف ما حدث', type: 'textarea' }, { name: 'action', label: 'الإجراء الذي تم (إسعاف / تواصل مع الأهل / طبيب)', type: 'textarea' },
+      { name: 'parentNotified', label: 'تم إبلاغ ولي الأمر؟', type: 'select', options: [{ value: 'نعم', label: 'نعم' }, { value: 'لا', label: 'لا' }] }, { name: 'reporter', label: 'سجّلها (المشرفة)', type: 'select', options: snap.staff.map((s) => ({ value: s.name, label: s.name })) }],
+    columns: [['date', 'التاريخ', 'date'], ['childName', 'الطفل', 'text'], ['type', 'النوع', 'text'], { label: 'الخطورة', render: (r) => tone(r.severity || 'بسيطة', { بسيطة: 'ok', متوسطة: 'wn', خطيرة: 'er' }) }, ['name', 'العنوان', 'text'], { label: 'إبلاغ الأهل', render: (r) => badge(r.parentNotified === 'نعم' ? 'تم' : 'لم يتم', r.parentNotified === 'نعم' ? 'ok' : 'wn') }],
+    filters: [{ key: 'sev', label: 'الخطورة', options: INC_SEV.map((x) => ({ value: x, label: x })), test: (r, v) => (r.severity || 'بسيطة') === v }],
+    rowActions: (r) => { const c = snap.byId.children.get(r.childId); return c ? [btn('إبلاغ ولي الأمر', () => openWhatsApp(c.guardianPhone, `السلام عليكم ${c.guardianName}،\nنود إبلاغكم بحادثة (${r.type}) حدثت لـ ${c.name} بتاريخ ${formatDate(r.date)}${r.time ? ` الساعة ${r.time}` : ''}.\n${r.description || ''}\nالإجراء الذي تم: ${r.action || '—'}\nنرجو التواصل معنا عند الحاجة. ${ctx.settings.centerName || ''}`), 'btn-secondary btn-sm')] : []; } });
+}
+
+/* ---- قايمة الانتظار ---- */
+const WL_STAGES = { request: 'طلب جديد', visit: 'زيارة مجدولة', accepted: 'مقبول', converted: 'تم التسجيل', rejected: 'مرفوض' };
+async function renderWaitlist(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const list = await ctx.adapter.all('waitlist');
+  const rows = list.map((r) => ({ ...r, stageText: WL_STAGES[r.stage] || 'طلب جديد', groupText: nm(snap, 'groups', r.groupId) })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const gopts = snap.groups.filter((g) => g.status === 'active').map((g) => ({ value: g.id, label: groupLabel(g) }));
+  const convert = (r) => openEntityForm(ctx, { store: 'children', title: 'تسجيل طفل من قايمة الانتظار', fields: childFields(snap), defaults: { ...childDefaults(), name: r.name, birthDate: r.birthDate || '', guardianName: r.guardianName, guardianPhone: r.guardianPhone, groupId: r.groupId || '', notes: r.notes || '' },
+    onSaved: async () => { await ctx.adapter.put('waitlist', { ...r, stage: 'converted', updatedAt: nowIso() }); ctx.rerender(); } });
+  return crudScreen(ctx, { title: 'قايمة الانتظار والتسجيل', subtitle: 'طلب تسجيل ← زيارة ← قبول ← طفل مسجّل', store: 'waitlist', rows, formTitle: 'طلب تسجيل', newLabel: '+ طلب جديد', removable: true, defaults: { stage: 'request' },
+    notice: totalsRow(Object.entries(WL_STAGES).map(([k, label]) => ({ label, value: list.filter((x) => (x.stage || 'request') === k).length }))), search: (r) => `${r.name} ${r.guardianName} ${r.guardianPhone}`,
+    fields: [{ name: 'name', label: 'اسم الطفل', type: 'text', required: true, full: true }, { name: 'birthDate', label: 'تاريخ الميلاد', type: 'date' }, { name: 'groupId', label: 'المجموعة المطلوبة', type: 'select', options: gopts }, { name: 'guardianName', label: 'ولي الأمر', type: 'text' }, { name: 'guardianPhone', label: 'هاتف ولي الأمر', type: 'tel', required: true },
+      { name: 'stage', label: 'المرحلة', type: 'select', required: true, options: Object.entries(WL_STAGES).map(([value, label]) => ({ value, label })) }, { name: 'visitDate', label: 'موعد الزيارة', type: 'date' }, { name: 'notes', label: 'ملاحظات', type: 'textarea' }],
+    columns: [['name', 'الطفل', 'text'], ['guardianName', 'ولي الأمر', 'text'], ['guardianPhone', 'الهاتف', 'ltr'], ['groupText', 'المجموعة', 'text'], ['visitDate', 'موعد الزيارة', 'date'], { label: 'المرحلة', render: (r) => tone(r.stageText, { 'تم التسجيل': 'ok', مقبول: 'ok', 'زيارة مجدولة': 'wn', مرفوض: 'er' }) }],
+    filters: [{ key: 'st', label: 'المرحلة', options: Object.entries(WL_STAGES).map(([value, label]) => ({ value, label })), test: (r, v) => (r.stage || 'request') === v }],
+    rowActions: (r) => [r.stage !== 'converted' ? btn('تسجيل كطفل', () => convert(r), 'btn btn-sm') : null, btn('واتساب', () => openWhatsApp(r.guardianPhone, `السلام عليكم ${r.guardianName || ''}،\nشكرًا لاهتمامكم بتسجيل ${r.name} في ${ctx.settings.centerName || 'الحضانة'}.${r.visitDate ? `\nموعد الزيارة: ${formatDate(r.visitDate)}` : ''}`), 'btn-secondary btn-sm')].filter(Boolean) });
+}
+
+/* ---- الأقساط (تُنشئ فواتير حقيقية بمواعيد استحقاق) ---- */
+function addMonthsStr(s, n) { const [y, m, d] = parts(s); const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate(); return fromUtc(new Date(Date.UTC(y, m - 1 + n, Math.min(d, last)))); }
+function openPlanDialog(ctx, snap) {
+  const form = buildForm([{ name: 'childId', label: 'الطفل', type: 'select', required: true, options: kidOpts(snap) }, { name: 'name', label: 'اسم الخطة', type: 'text', required: true, hint: 'مثال: اشتراك الترم الأول' }, { name: 'total', label: 'إجمالي المبلغ (ج.م)', type: 'money', required: true },
+    { name: 'count', label: 'عدد الأقساط (2 إلى 12)', type: 'number', required: true }, { name: 'first', label: 'تاريخ أول قسط', type: 'date', required: true }, { name: 'every', label: 'كل كام شهر', type: 'number', required: true }], { count: 3, every: 1, first: todayStr() });
+  return openDialog({ title: 'خطة أقساط جديدة', body: h('div', { class: 'stack' }, form.el, alertBox('سيتم إنشاء فاتورة لكل قسط بموعد استحقاقه، فتظهر في المتأخرات والتذكيرات والتحصيل تلقائيًا.')), actions: [{ label: 'إنشاء الخطة', onClick: async ({ close }) => {
+    const { values: v, errors } = form.read(); if (!v.childId) errors.childId = 'اختر الطفل'; if (!hasText(v.name)) errors.name = 'اسم الخطة مطلوب'; if (!(v.count >= 2 && v.count <= 12)) errors.count = 'من 2 إلى 12'; if (!(v.every >= 1 && v.every <= 12)) errors.every = 'من 1 إلى 12'; if (!isDate(v.first)) errors.first = 'تاريخ غير صالح';
+    if (Object.keys(errors).length) { form.showErrors(errors); return false; }
+    const planId = newId('pln'), base = Math.floor(v.total / v.count), ids = [];
+    for (let i = 0; i < v.count; i++) { const due = addMonthsStr(v.first, i * v.every); const amount = i === v.count - 1 ? v.total - base * (v.count - 1) : base;
+      const r = await createInvoice(ctx.adapter, { opId: `${planId}_${i}`, childId: v.childId, description: `${v.name} — قسط ${i + 1}/${v.count}`, issueDate: due < todayStr() ? due : todayStr(), dueDate: due, amount }); ids.push(r.invoice.id); }
+    await ctx.adapter.tx(['installments', 'audit'], async (t) => { await t.put('installments', { id: planId, name: v.name, childId: v.childId, total: v.total, count: v.count, every: v.every, first: v.first, invoiceIds: ids, createdAt: nowIso() }); await audit(t, 'create', 'installments', planId, `خطة أقساط: ${v.name} (${v.count} أقساط)`); });
+    toast('تم إنشاء الخطة والفواتير'); close(true); ctx.rerender(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+}
+async function renderInstallments(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const plans = await ctx.adapter.all('installments');
+  const rows = plans.map((p) => { const bs = (p.invoiceIds || []).map((id) => snap.balances.get(id)).filter(Boolean); const open = bs.filter((b) => b.balance > 0).sort((a, b) => a.invoice.dueDate.localeCompare(b.invoice.dueDate)); const late = open.filter((b) => b.invoice.dueDate < snap.today);
+    return { ...p, childName: nm(snap, 'children', p.childId), progress: `${bs.length - open.length} / ${bs.length}`, remaining: sumMoney(open.map((b) => b.balance)), next: open[0] ? open[0].invoice.dueDate : null, late, open, state: !open.length ? 'مكتملة' : late.length ? `متأخر (${late.length})` : 'منتظمة' }; }).sort((a, b) => (a.next || '9').localeCompare(b.next || '9'));
+  const remind = (r) => { const c = snap.byId.children.get(r.childId); if (!c || !r.open.length) return; const lateNow = r.late.length > 0; const amt = lateNow ? sumMoney(r.late.map((b) => b.balance)) : r.open[0].balance;
+    openWhatsApp(c.guardianPhone, fillTemplate(lateNow ? ctx.settings.templates.arrears : ctx.settings.templates.due, { parent: c.guardianName, child: c.name, center: ctx.settings.centerName || 'الحضانة', amount: formatMoney(amt) })); };
+  return h('div', { class: 'stack' }, pageHead('خطط الأقساط', 'تقسيط الاشتراك على دفعات بمواعيد، مع متابعة المتأخر والتذكير بالواتساب', btn('+ خطة أقساط', () => openPlanDialog(ctx, snap))),
+    totalsRow([{ label: 'خطط جارية', value: rows.filter((r) => r.state !== 'مكتملة').length }, { label: 'خطط متأخرة', value: rows.filter((r) => r.late.length).length }, { label: 'إجمالي المتبقي', value: sumMoney(rows.map((r) => r.remaining)), type: 'money' }]),
+    card(null, dataTable({ columns: [['childName', 'الطفل', 'text'], ['name', 'الخطة', 'text'], ['progress', 'المسدّد', 'text'], ['remaining', 'المتبقي', 'money'], ['next', 'القسط القادم', 'date'], { label: 'الحالة', render: (r) => badge(r.state, r.state === 'مكتملة' ? 'ok' : r.late.length ? 'er' : 'info') },
+      { label: 'إجراءات', render: (r) => h('div', { class: 'row' }, r.open.length ? btn('تحصيل', () => openReceiptDialog(ctx, { childId: r.childId }), 'btn-sm') : null, r.open.length ? btn('تذكير واتساب', () => remind(r), 'btn-secondary btn-sm') : null, h('a', { class: 'btn btn-secondary btn-sm', href: `#/finance/statement/${r.childId}` }, 'كشف الحساب')) }], rows, empty: 'لا توجد خطط أقساط بعد' })));
+}
+
+/* ---- المواصلات ---- */
+async function renderTransport(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const list = await ctx.adapter.all('vehicles'); const rows = list.map((r) => ({ ...r, count: (r.childIds || []).length })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const showList = (r) => { const kids = (r.childIds || []).map((id) => snap.byId.children.get(id)).filter(Boolean); return openDialog({ title: `قايمة ${r.name}`, wide: true, body: h('div', { class: 'stack' }, h('p', {}, `السائق: ${r.driverName || '—'} ${r.driverPhone || ''}`), h('p', { class: 'small' }, r.route || ''), dataTable({ columns: [['name', 'الطفل', 'text'], ['guardian', 'ولي الأمر', 'text'], ['phone', 'الهاتف', 'ltr'], ['group', 'المجموعة', 'text']], rows: kids.map((c) => ({ name: c.name, guardian: c.guardianName, phone: c.guardianPhone, group: nm(snap, 'groups', c.groupId) })), empty: 'لا أطفال على هذا الخط' })),
+    actions: [{ label: 'طباعة', keepOpen: true, onClick: () => { printDialogContent(); return false; } }, { label: 'إغلاق', kind: 'secondary', value: true }] }); };
+  return crudScreen(ctx, { title: 'المواصلات', subtitle: 'خطوط الباصات والسائقون والأطفال على كل خط', store: 'vehicles', rows, formTitle: 'خط / باص', newLabel: '+ خط جديد', removable: true, search: (r) => `${r.name} ${r.driverName} ${r.plate || ''}`,
+    fields: [{ name: 'name', label: 'اسم الخط / الباص', type: 'text', required: true, full: true }, { name: 'plate', label: 'رقم اللوحة', type: 'text' }, { name: 'capacity', label: 'السعة (عدد الأطفال)', type: 'number' }, { name: 'driverName', label: 'السائق', type: 'text' }, { name: 'driverPhone', label: 'هاتف السائق', type: 'tel' },
+      { name: 'route', label: 'خط السير / المناطق', type: 'textarea' }, { name: 'childIds', label: 'الأطفال على هذا الخط', type: 'multiselect', options: kidOpts(snap) }],
+    columns: [['name', 'الخط', 'text'], ['plate', 'اللوحة', 'text'], ['driverName', 'السائق', 'text'], ['driverPhone', 'الهاتف', 'ltr'], { label: 'الأطفال / السعة', render: (r) => h('bdi', { class: 'num' }, `${r.count} / ${r.capacity ?? '—'}`) }], rowActions: (r) => [btn('القايمة', () => showList(r), 'btn-secondary btn-sm')] });
+}
+
+/* ---- المخزون ---- */
+function moveStock(ctx, r, sign) {
+  const form = buildForm([{ name: 'amount', label: `الكمية (${r.unit || 'وحدة'})`, type: 'number', required: true }, { name: 'note', label: 'ملاحظة', type: 'text', full: true }], {});
+  return openDialog({ title: `${sign > 0 ? 'توريد' : 'صرف'} — ${r.name}`, body: form.el, actions: [{ label: 'حفظ', onClick: async ({ close }) => {
+    const { values: v } = form.read(); if (!(v.amount > 0)) { form.showErrors({ amount: 'أدخل كمية أكبر من صفر' }); return false; }
+    try { await ctx.adapter.tx(['inventory', 'audit'], async (t) => { const it = await t.get('inventory', r.id); const q = it.qty + sign * v.amount; if (q < 0) throw new DomainError(`الكمية المتاحة ${it.qty} فقط`); await t.put('inventory', { ...it, qty: q, updatedAt: nowIso() }); await audit(t, 'stock', 'inventory', r.id, `${sign > 0 ? 'توريد' : 'صرف'} ${v.amount} ${it.unit || ''} — ${it.name}${v.note ? ` (${v.note})` : ''}`); }); }
+    catch (e) { if (e instanceof DomainError) { form.showErrors({ amount: e.message }); return false; } throw e; }
+    toast('تم التسجيل'); close(true); ctx.rerender(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+}
+async function renderInventory(ctx) {
+  const list = await ctx.adapter.all('inventory'); const rows = list.map((r) => ({ ...r, low: r.minQty != null && r.qty <= r.minQty })).sort((a, b) => Number(b.low) - Number(a.low) || a.name.localeCompare(b.name, 'ar'));
+  return crudScreen(ctx, { title: 'المخزون', subtitle: 'مستلزمات الحضانة مع تنبيه عند نقص الكمية', store: 'inventory', rows, formTitle: 'صنف', newLabel: '+ صنف جديد', removable: true, defaults: { qty: 0, minQty: 0 }, search: (r) => `${r.name} ${r.category || ''}`,
+    notice: rows.some((r) => r.low) ? alertBox(`${rows.filter((r) => r.low).length} صنف وصل للحد الأدنى أو أقل — راجع الأصناف المميّزة.`, 'wn') : null,
+    fields: [{ name: 'name', label: 'اسم الصنف', type: 'text', required: true, full: true }, { name: 'category', label: 'التصنيف', type: 'text', hint: 'مثال: نظافة، أدوات، وجبات' }, { name: 'unit', label: 'الوحدة', type: 'text', hint: 'علبة، كيلو، قطعة' }, { name: 'qty', label: 'الكمية الحالية', type: 'number', required: true }, { name: 'minQty', label: 'حد التنبيه', type: 'number' }, { name: 'notes', label: 'ملاحظات', type: 'textarea' }],
+    columns: [['name', 'الصنف', 'text'], ['category', 'التصنيف', 'text'], { label: 'الكمية', render: (r) => h('bdi', { class: 'num' }, `${r.qty} ${r.unit || ''}`) }, { label: 'الحالة', render: (r) => badge(r.low ? 'منخفض' : 'كافٍ', r.low ? 'er' : 'ok') }],
+    rowActions: (r) => [btn('+ توريد', () => moveStock(ctx, r, 1), 'btn-secondary btn-sm'), btn('− صرف', () => moveStock(ctx, r, -1), 'btn-secondary btn-sm')] });
+}
+
+/* ---- قايمة الطعام الأسبوعية ---- */
+async function renderMeals(ctx) {
+  const menu = ctx.settings.mealMenu || {}; const today = weekday(todayStr()); const order = [6, 0, 1, 2, 3, 4, 5]; const inputs = {};
+  const rowEls = order.map((d) => { const m = menu[d] || {}; inputs[d] = ['breakfast', 'lunch', 'snack'].map((k) => h('input', { type: 'text', value: m[k] || '', 'aria-label': `${WEEKDAYS[d]} ${k}` }));
+    return h('tr', { style: d === today ? 'background:var(--pr-soft)' : '' }, h('th', { scope: 'row' }, WEEKDAYS[d], d === today ? ' (اليوم)' : ''), ...inputs[d].map((i) => h('td', {}, i))); });
+  const read = () => Object.fromEntries(order.map((d) => [d, { breakfast: inputs[d][0].value.trim(), lunch: inputs[d][1].value.trim(), snack: inputs[d][2].value.trim() }]));
+  const asText = () => `قايمة الطعام الأسبوعية — ${ctx.settings.centerName || 'الحضانة'}\n` + order.map((d) => { const m = read()[d]; return `\n${WEEKDAYS[d]}: فطار: ${m.breakfast || '—'} | غداء: ${m.lunch || '—'} | سناك: ${m.snack || '—'}`; }).join('');
+  const table = h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'اليوم'), h('th', {}, 'الفطار'), h('th', {}, 'الغداء'), h('th', {}, 'السناك'))), h('tbody', {}, rowEls)));
+  return h('div', { class: 'stack' }, pageHead('قايمة الطعام الأسبوعية', 'اكتب وجبات كل يوم ثم احفظ وشاركها مع أولياء الأمور', btn('حفظ القايمة', async () => { await saveSettings(ctx.adapter, { mealMenu: read() }, 'تحديث قايمة الطعام'); await ctx.refreshShell(); toast('تم حفظ القايمة'); }),
+    btn('مشاركة واتساب', () => window.open(`https://wa.me/?text=${encodeURIComponent(asText())}`, '_blank', 'noopener'), 'btn-secondary'), btn('طباعة', () => openDialog({ title: 'قايمة الطعام', wide: true, body: h('pre', { style: 'white-space:pre-wrap;font:inherit' }, asText()), actions: [{ label: 'طباعة', keepOpen: true, onClick: () => { printDialogContent(); return false; } }, { label: 'إغلاق', kind: 'secondary', value: true }] }), 'btn-secondary')),
+    card(null, table, h('p', { class: 'small muted' }, 'اترك الخانة فارغة لو الوجبة غير مقدّمة.')));
+}
+
+/* ---- مؤشرات الأداء (اتجاهات 6 شهور) ---- */
+async function renderTrends(ctx) {
+  const snap = await loadSnapshot(ctx.adapter); const cur = snap.today.slice(0, 7); const months = [];
+  for (let i = 5; i >= 0; i--) { const [y, m] = parts(`${cur}-01`); months.push(fromUtc(new Date(Date.UTC(y, m - 1 - i, 1))).slice(0, 7)); }
+  const bals = [...snap.balances.values()];
+  const st = months.map((mo) => { const att = snap.attendance.filter((a) => a.date.startsWith(mo)); const pr = att.filter((a) => a.status === 'present').length, ab = att.filter((a) => a.status === 'absent').length; const inv = bals.filter((b) => b.invoice.issueDate.startsWith(mo));
+    const collected = sumMoney(snap.payments.filter((p) => p.status === 'posted' && p.kind !== 'credit_use' && p.date.startsWith(mo)).map((p) => p.amount)), spent = sumMoney(snap.expenses.filter((e) => e.status === 'posted' && e.date.startsWith(mo)).map((e) => e.amount));
+    return { mo, collected, spent, net: collected - spent, rate: pr + ab ? Math.round((pr * 100) / (pr + ab)) : null, open: sumMoney(inv.map((b) => b.balance)) }; });
+  const chart = (title, key, fmt, good) => { const vals = st.map((s) => s[key]); const max = Math.max(1, ...vals.map((v) => Math.abs(v || 0)));
+    return card(title, h('div', {}, st.map((s, i) => { const v = s[key], p = i ? st[i - 1][key] : null; const d = v != null && p ? Math.round(((v - p) * 100) / Math.abs(p)) : null; const up = d > 0, bad = d != null && d !== 0 && (good ? !up : up);
+      return h('div', { class: 'bar-row' }, h('span', {}, monthName(s.mo)), h('div', { class: 'bar-track' }, h('div', { class: `bar-fill${v < 0 ? ' bad' : ''}`, style: `width:${v == null ? 0 : (Math.abs(v) * 100) / max}%` })), h('span', { class: 'small num' }, v == null ? '—' : fmt(v), d == null || d === 0 ? '' : h('span', { style: `color:var(--${bad ? 'er' : 'ok'});margin-inline-start:6px` }, `${up ? '▲' : '▼'} ${Math.abs(d)}%`))); }))); };
+  const m = (v) => `${formatMoney(v)} ج.م`;
+  return h('div', { class: 'stack' }, pageHead('مؤشرات الأداء', 'اتجاه آخر 6 شهور — السهم يقارن بالشهر السابق'),
+    h('div', { class: 'grid-2' }, chart('التحصيل الشهري', 'collected', m, true), chart('المصروفات الشهرية', 'spent', m, false)), h('div', { class: 'grid-2' }, chart('صافي الشهر (تحصيل − مصروفات)', 'net', m, true), chart('نسبة الحضور %', 'rate', (v) => `${v}%`, true)),
+    chart('المتبقي من فواتير كل شهر (حتى اليوم)', 'open', m, false));
+}
+
+/* ---- السجل الصحي + المفوّضون (داخل ملف الطفل) ---- */
+const BLOOD = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+function vaxField(initial = []) {
+  const list = h('div', { class: 'stack' }); const fl = 'flex:1 1 130px;width:auto';
+  const add = (v = {}) => { const n = h('input', { type: 'text', value: v.name || '', placeholder: 'اسم التطعيم', style: fl, 'aria-label': 'التطعيم' }), d = h('input', { type: 'date', value: v.date || '', dir: 'ltr', style: fl, 'aria-label': 'تاريخ التطعيم' }), nx = h('input', { type: 'date', value: v.nextDue || '', dir: 'ltr', style: fl, 'aria-label': 'موعد الجرعة القادمة' });
+    const row = h('div', { class: 'row' }, n, d, nx, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => row.remove() }, 'حذف')); row._get = () => ({ name: n.value.trim(), date: d.value, nextDue: nx.value }); list.append(row); };
+  initial.forEach(add); return { el: h('div', { class: 'stack' }, h('div', { class: 'small muted' }, 'التطعيم — تاريخ الأخذ — موعد الجرعة القادمة'), list, h('div', {}, h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: () => add() }, '+ تطعيم'))), read: () => [...list.children].map((r) => r._get()).filter((v) => v.name) };
+}
+function openHealthDialog(ctx, c, rec) {
+  const form = buildForm([{ name: 'bloodType', label: 'فصيلة الدم', type: 'select', options: BLOOD.map((x) => ({ value: x, label: x })) }, { name: 'allergies', label: 'حساسية (غذائية / دوائية)', type: 'text', full: true, hint: 'تظهر كتنبيه أحمر في الوصول والانصراف والرئيسية' }, { name: 'chronic', label: 'أمراض مزمنة / حالات خاصة', type: 'text', full: true },
+    { name: 'medications', label: 'أدوية منتظمة (الدواء — الجرعة — الموعد)', type: 'textarea' }, { name: 'vaccinations', label: 'التطعيمات', type: 'custom', build: (v) => vaxField(v || []) }, { name: 'doctorName', label: 'الطبيب المعالج', type: 'text' }, { name: 'doctorPhone', label: 'هاتف الطبيب', type: 'tel' }, { name: 'emergency', label: 'تعليمات الطوارئ', type: 'textarea' }],
+    { ...(rec || {}), allergies: (rec && rec.allergies) ?? c.allergies ?? '' });
+  return openDialog({ title: `السجل الصحي — ${c.name}`, wide: true, body: form.el, actions: [{ label: 'حفظ', onClick: async ({ close }) => {
+    const { values: v, errors } = form.read(); const pe = phoneErr(v.doctorPhone); if (pe) errors.doctorPhone = pe; if (Object.keys(errors).length) { form.showErrors(errors); return false; }
+    await ctx.adapter.tx(['health', 'children', 'audit'], async (t) => { await t.put('health', { ...(rec || {}), ...v, id: c.id, childId: c.id, updatedAt: nowIso() }); const ch = await t.get('children', c.id); if ((ch.allergies || '') !== (v.allergies || '')) await t.put('children', { ...ch, allergies: v.allergies || '', updatedAt: nowIso() }); await audit(t, 'update', 'health', c.id, `تحديث السجل الصحي: ${c.name}`); });
+    toast('تم حفظ السجل الصحي'); close(true); ctx.rerender(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+}
+const photoToData = (file) => new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file); img.onload = () => { const s = 180, k = Math.min(1, s / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.8)); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('تعذر قراءة الصورة')); }; img.src = url; });
+const genCode = () => String(Math.floor(1000 + Math.random() * 9000));
+function openPickupsDialog(ctx, c) {
+  const list = h('div', { class: 'stack' }); const rows = [];
+  const add = (p = {}) => {
+    let photo = p.photo || '', code = p.code || genCode(); const img = h('img', { alt: '', style: 'width:56px;height:56px;border-radius:10px;object-fit:cover;background:#e5e7eb' }); if (photo) img.src = photo;
+    const file = h('input', { type: 'file', accept: 'image/*', class: 'hidden', onchange: async (e) => { if (e.target.files[0]) { try { photo = await photoToData(e.target.files[0]); img.src = photo; } catch (er) { toastError(er); } } } });
+    const name = h('input', { type: 'text', value: p.name || '', placeholder: 'الاسم', style: 'flex:1 1 130px;width:auto' }), rel = h('input', { type: 'text', value: p.relation || '', placeholder: 'الصلة', list: 'relationlist', style: 'flex:1 1 100px;width:auto' }), ph = h('input', { type: 'tel', value: p.phone || '', dir: 'ltr', placeholder: 'الهاتف', style: 'flex:1 1 120px;width:auto' });
+    const codeEl = h('b', { class: 'num', dir: 'ltr', style: 'min-width:48px;text-align:center' }, code);
+    const row = h('div', { class: 'row', style: 'align-items:center' }, h('div', { onclick: () => file.click(), style: 'cursor:pointer', title: 'اضغط لاختيار صورة' }, img), file, name, rel, ph, codeEl, btn('كود جديد', () => { code = genCode(); codeEl.textContent = code; }, 'btn-secondary btn-sm'),
+      btn('إرسال الكود', () => openWhatsApp(c.guardianPhone, `السلام عليكم ${c.guardianName}،\nكود تسليم ${c.name} الخاص بـ ${name.value || 'المفوّض'}: ${code}\nيُطلب هذا الكود عند الاستلام من ${ctx.settings.centerName || 'الحضانة'}.`), 'btn-secondary btn-sm'), btn('حذف', () => { row.remove(); rows.splice(rows.indexOf(row), 1); }, 'btn-secondary btn-sm'));
+    row._get = () => ({ ...p, name: name.value.trim(), relation: rel.value.trim(), phone: ph.value.trim(), photo, code }); rows.push(row); list.append(row);
+  };
+  (c.pickups || []).forEach(add);
+  return openDialog({ title: `المفوّضون بالاستلام — ${c.name}`, wide: true, body: h('div', { class: 'stack' }, alertBox('لكل مفوّض صورة وكود من 4 أرقام. عند تسليم الطفل يظهر اسم وصورة المستلم ويُطلب الكود. أرسل الكود لولي الأمر بزر «إرسال الكود».'), list, h('div', {}, btn('+ إضافة مفوّض', () => add(), 'btn-secondary'))),
+    actions: [{ label: 'حفظ', onClick: async ({ close }) => { const pk = rows.map((r) => r._get()).filter((p) => p.name); if (pk.some((p) => phoneErr(p.phone))) { toast('هاتف غير صالح', 'err'); return false; }
+      await saveEntity(ctx.adapter, 'children', { ...c, pickups: pk }, { confirmDuplicate: true, confirmOverCapacity: true }); toast('تم الحفظ'); close(true); ctx.rerender(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+}
+async function childExtras(ctx, snap, c) {
+  const out = [];
+  if (hasFeat('health')) {
+    const rec = await ctx.adapter.get('health', c.id); const kv = (k, v) => [h('dt', {}, k), h('dd', {}, v || '—')];
+    out.push(card('السجل الصحي', h('dl', { class: 'kv' }, kv('فصيلة الدم', rec && rec.bloodType), kv('حساسية', (rec && rec.allergies) || c.allergies ? badge((rec && rec.allergies) || c.allergies, 'er') : null), kv('أمراض مزمنة', rec && rec.chronic), kv('أدوية منتظمة', rec && rec.medications), kv('الطبيب', rec && rec.doctorName && `${rec.doctorName} ${rec.doctorPhone || ''}`), kv('تعليمات الطوارئ', rec && rec.emergency)),
+      rec && (rec.vaccinations || []).length ? dataTable({ columns: [['name', 'التطعيم', 'text'], ['date', 'تاريخ الأخذ', 'date'], ['nextDue', 'الجرعة القادمة', 'date']], rows: rec.vaccinations }) : null, h('div', { class: 'row' }, btn('تعديل السجل الصحي', () => openHealthDialog(ctx, c, rec), 'btn-secondary'))));
+    out.push(card('المفوّضون بالاستلام (بصور وأكواد)', (c.pickups || []).length ? h('div', { class: 'row' }, c.pickups.map((p) => h('div', { class: 'card', style: 'padding:10px;text-align:center;min-width:110px' }, p.photo ? h('img', { src: p.photo, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover' }) : h('div', { style: 'font-size:34px' }, '👤'), h('div', {}, h('b', {}, p.name)), h('div', { class: 'small muted' }, p.relation || ''), p.code ? h('div', { class: 'small' }, 'الكود: ', h('bdi', { class: 'num', dir: 'ltr' }, p.code)) : null))) : emptyBox('لا يوجد مفوّضون مسجّلون'), h('div', { class: 'row' }, btn('إدارة المفوّضين', () => openPickupsDialog(ctx, c), 'btn-secondary'))));
+  } else out.push(card('السجل الصحي وصور المفوّضين 🔒', h('p', { class: 'small muted' }, 'السجل الصحي الكامل وتطعيمات الطفل وصور وأكواد المفوّضين بالاستلام ضمن الباقة الاحترافية.'), h('a', { class: 'btn btn-secondary', href: '#/settings/support' }, 'تفعيل / ترقية الاشتراك')));
+  return out;
+}
+async function extraAlerts(ctx, snap) {
+  const out = []; const b = backupAlert(); if (b) out.push(h('li', {}, h('a', { href: '#/settings/backup' }, b)));
+  if (hasFeat('health')) {
+    for (const r of await ctx.adapter.all('health')) { const c = snap.byId.children.get(r.id); if (!c || c.status !== 'active') continue; for (const v of r.vaccinations || []) if (v.nextDue && v.nextDue <= addDays(snap.today, 14)) out.push(h('li', {}, h('a', { href: `#/children/${c.id}` }, c.name), ` — تطعيم ${v.name} ${v.nextDue < snap.today ? 'متأخر منذ' : 'موعده'} ${formatDate(v.nextDue)}`)); }
+  }
+  if (hasFeat('inventory')) {
+    const low = (await ctx.adapter.all('inventory')).filter((x) => x.minQty != null && x.qty <= x.minQty); if (low.length) out.push(h('li', {}, h('a', { href: '#/inventory' }, `${low.length} صنف في المخزون وصل للحد الأدنى`)));
+  }
+  return out;
+}
+
 defineRoute('dashboard', renderDashboard); defineRoute('attendance', renderAttendance); defineRoute('arrears', renderArrears);
 defineRoute('groups', renderGroups); defineRoute('groups/:id', renderGroupDetail); defineRoute('children', renderChildren); defineRoute('children/:id', renderChildDetail);
 defineRoute('staff', renderStaff); defineRoute('finance/:tab?/:cid?', renderFinance); defineRoute('reports/:key?', renderReports); defineRoute('expenses', renderExpenses);
 defineRoute('staffatt', renderStaffAtt); defineRoute('payroll', renderPayroll); defineRoute('messages', renderMessages); defineRoute('settings/:tab?', renderSettings); defineRoute('codes/:tab?', renderCodes); defineRoute('help', renderHelp);
+defineRoute('incidents', renderIncidents); defineRoute('waitlist', renderWaitlist); defineRoute('installments', renderInstallments); defineRoute('transport', renderTransport); defineRoute('inventory', renderInventory); defineRoute('meals', renderMeals); defineRoute('trends', renderTrends);
 
 // نافذة «يوجد تحديث متاح» (برنامج ويندوز فقط)
 let updateOpen = false;
@@ -2153,20 +2722,20 @@ function setupUpdates() {
     if (!m) return;
     if (m.type === 'available') showUpdate(m.version);
     else if (m.type === 'progress' && bar) { bar.value = m.percent; status.textContent = `جاري تنزيل التحديث… ${m.percent}%`; }
-    else if (m.type === 'ready' && started) { if (bar) bar.value = 100; if (status) status.textContent = 'تم التنزيل. جاري التثبيت وإعادة تشغيل البرنامج…'; setTimeout(() => d.installUpdate(), 1200); }
+    else if (m.type === 'ready' && started) { if (bar) bar.value = 100; if (status) status.textContent = 'تم التنزيل. جاري التثبيت وإعادة تشغيل البرنامج…'; setTimeout(async () => { try { await autoBackup('pre-update', { force: true }); } catch (e) { logErr('backup', e); } d.installUpdate(); }, 600); }
     else if (m.type === 'error' && status) { started = false; const dlg = status.closest('dialog'); if (dlg) { dlg.querySelector('.dlg-foot').hidden = false; dlg.querySelector('.dlg-head button').hidden = false; } if (bar) bar.hidden = true; status.textContent = m.message || 'تعذر تنزيل التحديث.'; }
   });
 }
 
 (async function boot() {
   try {
-    applyTheme(); app.adapter = await createAdapter(); navigator.storage?.persist?.().catch(() => {}); await refreshShell(); if (app.settings.pinHash) await lockScreen(app.settings);
+    applyTheme(); app.adapter = await createAdapter(); navigator.storage?.persist?.().catch(() => {}); await refreshShell(); await loadUsers(); app.user = { id: 'admin', name: app.settings.ownerName || 'المدير', role: 'manager' }; if (app.settings.pinHash) { await lockScreen(app.settings); drawSidebar(); } await licenseGate();
     $('storage-chip').before(btn('🎨 المظهر', openThemeDialog, 'btn-secondary btn-sm', { 'aria-label': 'تغيير ألوان النظام' })); $('storage-chip').before(btn('🔒', () => { if (app.settings.pinHash) location.reload(); else toast('فعّل الرقم السري من الإعدادات أولًا', 'err'); }, 'btn-secondary btn-sm', { 'aria-label': 'قفل البرنامج' })); $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
     document.addEventListener('click', (e) => { const sb = $('sidebar'); if (sb.classList.contains('open') && !sb.contains(e.target) && !$('menu-btn').contains(e.target)) sb.classList.remove('open'); });
     document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openQuickSearch(); } });
     await startRouter({ mountEl: $('main'), makeCtx: () => ({ adapter: app.adapter, settings: app.settings, state: app.state, rerender, refreshShell }),
       onNavigate: (seg) => { app.current = seg || 'dashboard'; $('sidebar').classList.remove('open'); markActive(); } });
-    setupUpdates();
+    setupUpdates(); startExtras(); setInterval(async () => { try { const was = lockedState(); await loadLicense(); if (!was && lockedState()) { await licenseGate(); await refreshShell(); } } catch { /* ignore */ } }, 30 * 60e3);
   } catch (e) { console.error(e); $('main').replaceChildren(h('div', { class: 'alert er', role: 'alert' }, `تعذّر تشغيل التطبيق: ${e.message}`)); }
 })();
 
