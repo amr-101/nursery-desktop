@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, dialog, clipboard, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -56,6 +56,26 @@ function createWindow() {
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // حفظ تقرير كملف PDF حقيقي (عربي سليم + ترقيم صفحات)
+ipcMain.handle('copy-image', (_e, dataUrl) => {
+  try {
+    if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(dataUrl) || dataUrl.length > 30e6) return { ok: false };
+    const img = nativeImage.createFromDataURL(dataUrl); if (img.isEmpty()) return { ok: false };
+    clipboard.writeImage(img); return { ok: true };
+  } catch { return { ok: false }; }
+});
+ipcMain.handle('save-images', async (_e, files) => {
+  try {
+    if (!Array.isArray(files) || !files.length || files.length > 40) return { ok: false };
+    const r = await dialog.showOpenDialog(win, { title: 'اختر فولدر لحفظ الصور', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false };
+    for (const f of files) {
+      const m = /^data:image\/jpeg;base64,(.+)$/.exec(String(f.dataUrl || '')); if (!m) continue;
+      const name = String(f.name || 'photo.jpg').replace(/[\\/:*?"<>|\r\n]+/g, '-').slice(0, 100);
+      fs.writeFileSync(path.join(r.filePaths[0], name), Buffer.from(m[1], 'base64'));
+    }
+    return { ok: true, folder: r.filePaths[0] };
+  } catch { return { ok: false }; }
+});
 ipcMain.handle('save-pdf', async (_e, opts) => {
   const { html, fileName, landscape, footerText } = opts || {};
   if (typeof html !== 'string' || !html || html.length > 40e6) throw new Error('تعذر إنشاء ملف PDF');
@@ -161,7 +181,7 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const mergeLicMain = (a, b) => {
   if (!a || !b) return a || b || {};
   const o = { ...b, ...a }; o.trialStart = [a.trialStart, b.trialStart].filter(Boolean).sort()[0] || ''; o.lastSeen = [a.lastSeen, b.lastSeen].filter(Boolean).sort().pop() || '';
-  o.used = [...new Set([...(a.used || []), ...(b.used || [])])]; o.license = a.license || b.license || '';
+  o.used = [...new Set([...(a.used || []), ...(b.used || [])])]; o.license = a.license || b.license || ''; o.xEnd = [a.xEnd, b.xEnd].filter(Boolean).sort().pop() || '';
   o.wa = [a.wa, b.wa].filter(Boolean).sort((x, y) => (y.m || '').localeCompare(x.m || '') || (y.n || 0) - (x.n || 0))[0] || { m: '', n: 0 }; return o;
 };
 ipcMain.handle('lic-get', () => licFiles().map(readJson).reduce((acc, x) => mergeLicMain(acc, x), null) || {});

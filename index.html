@@ -89,7 +89,7 @@ input[type=checkbox],input[type=radio]{width:auto;min-height:0}
 .bar-fill.warn{background:var(--wn)}.bar-fill.bad{background:var(--er)}
 /* dialog, toast */
 dialog.dlg{border:1px solid var(--bd);border-radius:var(--r-md);padding:0;background:var(--cd);color:var(--tx);width:min(560px,94vw);max-height:90vh;box-shadow:0 20px 50px rgba(0,0,0,.3)}
-dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,.55)}.lic-ov{position:fixed;inset:0;z-index:99999;background:rgba(15,18,32,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.lic-card{background:var(--cd);color:var(--tx);border-radius:16px;padding:24px;width:min(640px,100%);max-height:96vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog.dlg-wide{width:min(980px,96vw)}dialog::backdrop{background:rgba(15,18,32,.55)}.lic-bar{position:fixed;bottom:0;inset-inline:0;z-index:900;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 14px;font-weight:600;color:#fff}.lic-bar.wn{background:#b7791f}.lic-bar.er{background:#c0392b}.lic-bar .btn{background:#fff!important;color:#1b1f2a!important;border:0}body.has-lic-bar{padding-bottom:52px}.lic-ov{position:fixed;inset:0;z-index:99999;background:rgba(15,18,32,.88);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.lic-card{background:var(--cd);color:var(--tx);border-radius:16px;padding:24px;width:min(640px,100%);max-height:96vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-block-end:1px solid var(--bd)}
 .dlg-body{padding:18px;overflow:auto;max-height:calc(90vh - 130px)}.dlg-foot{display:flex;gap:8px;justify-content:flex-start;padding:12px 18px;border-block-start:1px solid var(--bd);flex-wrap:wrap}
 #toasts{position:fixed;inset-block-end:16px;inset-inline-start:16px;display:grid;gap:8px;z-index:200}
@@ -326,8 +326,8 @@ function toPlain(minor) { assertMinor(minor); const a = Math.abs(minor); return 
 /* =====================================================================
    DATA: storage adapters (IndexedDB, with a volatile in-memory fallback)
    ===================================================================== */
-const SCHEMA_VERSION = 3, DB_NAME = 'nursery-manager';
-const STORES = ['settings', 'groups', 'children', 'staff', 'attendance', 'reports', 'photos', 'invoices', 'payments', 'expenses', 'counters', 'audit', 'staffAtt', 'payroll', 'users', 'incidents', 'waitlist', 'vehicles', 'inventory', 'installments', 'health'];
+const SCHEMA_VERSION = 4, DB_NAME = 'nursery-manager';
+const STORES = ['settings', 'groups', 'children', 'staff', 'attendance', 'reports', 'photos', 'invoices', 'payments', 'expenses', 'counters', 'audit', 'staffAtt', 'payroll', 'users', 'incidents', 'waitlist', 'vehicles', 'inventory', 'installments', 'health', 'staffHR'];
 
 function createMemoryAdapter() {
   const db = new Map(STORES.map((s) => [s, new Map()])); const clone = (x) => structuredClone(x);
@@ -383,9 +383,16 @@ function createIdbAdapter(name = DB_NAME) {
     async clear() { const db = await open(); const tx = db.transaction(STORES, 'readwrite'); STORES.forEach((s) => tx.objectStore(s).clear()); await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
   };
 }
+function withReadOnly(a) {
+  const OK = new Set(['settings', 'audit']);
+  const chk = (stores) => { if (app.lic && app.lic.state === 'readonly' && !stores.every((x) => OK.has(x))) throw new DomainError('البرنامج في وضع القراءة فقط لانتهاء الاشتراك. فعّل أو جدّد الاشتراك لإضافة أو تعديل البيانات.', 'readonly'); };
+  const { put, del, tx, clear } = a;
+  a.put = (st, r) => { chk([st]); return put(st, r); }; a.del = (st, id) => { chk([st]); return del(st, id); }; a.tx = (stores, fn) => { chk(stores); return tx(stores, fn); }; a.clear = () => { chk(['*']); return clear(); };
+  return a;
+}
 async function createAdapter() {
-  try { if (typeof indexedDB === 'undefined') throw new Error('no indexedDB'); const a = createIdbAdapter(); await a.all('settings'); return a; }
-  catch (e) { console.warn('IndexedDB unavailable, using volatile memory storage', e); return createMemoryAdapter(); }
+  try { if (typeof indexedDB === 'undefined') throw new Error('no indexedDB'); const a = createIdbAdapter(); await a.all('settings'); return withReadOnly(a); }
+  catch (e) { console.warn('IndexedDB unavailable, using volatile memory storage', e); return withReadOnly(createMemoryAdapter()); }
 }
 
 /* =====================================================================
@@ -416,7 +423,7 @@ const DEFAULT_SETTINGS = {
   id: 'main', schemaVersion: SCHEMA_VERSION, centerName: '', ownerName: '', phone: '', currency: 'EGP', timezone: TZ, dueDay: 10, siblingPct: 0, registrationFee: 0, prorate: true, offDays: [5], holidays: [], address: '', logo: '',
   staffRoles: ['مديرة', 'مشرفة', 'مدرّسة', 'مساعدة', 'عاملة', 'سائق', 'أخرى'],
   relations: ['أب', 'أم', 'جد', 'جدة', 'عم', 'عمة', 'خال', 'خالة', 'أخ', 'أخت', 'سائق', 'جار'],
-  expenseCategories: ['إيجار', 'مرتبات', 'وجبات', 'أدوات', 'نظافة', 'مرافق', 'أخرى'],
+  expenseCategories: ['إيجار', 'مرتبات', 'سلف موظفين', 'تأمينات', 'وجبات', 'أدوات', 'نظافة', 'مرافق', 'أخرى'],
   paymentMethods: ['نقدي', 'فودافون كاش', 'إنستا باي', 'تحويل بنكي'],
   templates: DEFAULT_TEMPLATES,
 };
@@ -665,6 +672,7 @@ const validators = {
     if (r.salary != null && (!Number.isSafeInteger(r.salary) || r.salary < 0)) e.salary = 'قيمة غير صالحة';
     if (r.hireDate && !isDate(r.hireDate)) e.hireDate = 'تاريخ غير صالح';
     if (!STATUS.staff[r.status]) e.status = 'حالة غير صالحة';
+    Object.assign(e, staffHrErrors(r));
     return e;
   },
 };
@@ -777,7 +785,7 @@ async function saveDailyReport(adapter, { childId, date = todayStr(), fields }) 
   return adapter.tx(['reports', 'children', 'audit'], async (t) => {
     const c = await t.get('children', childId); if (!c) throw new DomainError('الطفل غير موجود');
     const id = `rep|${date}|${childId}`; const old = await t.get('reports', id);
-    const body = { mood: f.mood || '', meals: { breakfast: f.breakfast || '', lunch: f.lunch || '', snack: f.snack || '' }, napMinutes: f.napMinutes ?? null, diapers: f.diapers ?? null, temperature: (f.temperature || '').trim(), activities: (f.activities || '').trim(), notes: (f.notes || '').trim() };
+    const body = { mood: f.mood || '', meals: { breakfast: f.breakfast || '', lunch: f.lunch || '', snack: f.snack || '' }, napMinutes: f.napMinutes ?? null, diapers: f.diapers ?? null, temperature: (f.temperature || '').trim(), activities: (f.activities || '').trim(), notes: (f.notes || '').trim(), photoIds: Array.isArray(f.photoIds) ? f.photoIds : (old?.photoIds || []) };
     const sig = (r) => JSON.stringify([r.mood, r.meals?.breakfast, r.meals?.lunch, r.meals?.snack, r.napMinutes, r.diapers, r.temperature, r.activities, r.notes]);
     const changed = !old || sig(old) !== sig(body);
     const rec = { id, childId, date, ...body, sentAt: changed ? null : old.sentAt, createdAt: old?.createdAt || nowIso(), updatedAt: nowIso() };
@@ -805,7 +813,7 @@ function reportText(rep, att) {
 }
 async function addPhotos(adapter, items) {
   return adapter.tx(['photos', 'audit'], async (t) => {
-    for (const it of items) await t.put('photos', { id: newId('pho'), date: it.date, childIds: it.childIds || [], caption: (it.caption || '').trim(), dataUrl: it.dataUrl, createdAt: nowIso() });
+    for (const it of items) await t.put('photos', { id: newId('pho'), date: it.date, childIds: it.childIds || [], groupIds: it.groupIds || [], caption: (it.caption || '').trim(), dataUrl: it.dataUrl, thumb: it.thumb || '', createdAt: nowIso() });
     await audit(t, 'create', 'photos', '-', `إضافة ${items.length} صورة`);
   });
 }
@@ -913,7 +921,7 @@ async function voidExpense(adapter, id, reason) {
 /* =====================================================================
    QUERIES: one source of truth for dashboard and reports
    ===================================================================== */
-const SNAP_STORES = ['groups', 'children', 'staff', 'attendance', 'reports', 'invoices', 'payments', 'expenses', 'audit'];
+const SNAP_STORES = ['groups', 'children', 'staff', 'attendance', 'reports', 'invoices', 'payments', 'expenses', 'audit', 'staffAtt', 'payroll', 'staffHR'];
 async function loadSnapshot(adapter, { today = todayStr() } = {}) {
   const snap = { today, loadedAt: nowIso(), byId: {} };
   await Promise.all(SNAP_STORES.map(async (n) => { snap[n] = await adapter.all(n); }));
@@ -1227,10 +1235,10 @@ async function renderGroupDetail(ctx) {
 async function renderStaff(ctx) {
   const snap = await loadSnapshot(ctx.adapter);
   const rows = snap.staff.map((s) => ({ ...s, groupText: snap.groups.filter((g) => g.supervisorId === s.id).map((g) => g.name).join('، '), statusText: STATUS.staff[s.status] })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  return crudScreen(ctx, { title: 'المشرفات والعاملون', subtitle: 'بيانات فريق الحضانة ومجموعاتهم', store: 'staff', rows, formTitle: 'موظف/ة', newLabel: '+ إضافة', defaults: { status: 'active', role: 'مشرفة' },
+  return crudScreen(ctx, { rowActions: (r) => (hasFeat('staffhr') ? [btn('ملف الموظف', () => openStaffProfile(ctx, r), 'btn-secondary btn-sm')] : []), title: 'المشرفات والعاملون', subtitle: 'بيانات فريق الحضانة ومجموعاتهم', store: 'staff', rows, formTitle: 'موظف/ة', newLabel: '+ إضافة', defaults: { status: 'active', role: 'مشرفة' },
     notice: alertBox('صرف المرتبات يتم من صفحة «المرتبات» (خصم الغياب تلقائي)، ويظهر الصرف كمصروف بتصنيف «مرتبات».', 'wn'),
     fields: [{ name: 'name', label: 'الاسم', type: 'text', required: true, full: true }, { name: 'phone', label: 'الهاتف', type: 'tel' }, { name: 'role', label: 'الوظيفة', type: 'select', required: true, options: STAFF_ROLES.map((r) => ({ value: r, label: r })) },
-      { name: 'salary', label: 'المرتب الشهري (ج.م)', type: 'money', allowZero: true }, { name: 'hireDate', label: 'تاريخ التعيين', type: 'date' }, { name: 'status', label: 'الحالة', type: 'select', required: true, options: statusOpts('staff') }, { name: 'notes', label: 'ملاحظات', type: 'textarea' }],
+      { name: 'salary', label: 'المرتب الشهري (ج.م)', type: 'money', allowZero: true }, { name: 'hireDate', label: 'تاريخ التعيين', type: 'date' }, { name: 'status', label: 'الحالة', type: 'select', required: true, options: statusOpts('staff') }, ...(hasFeat('staffhr') ? STAFF_HR_FIELDS() : []), { name: 'notes', label: 'ملاحظات', type: 'textarea' }],
     columns: [['name', 'الاسم', 'text'], ['role', 'الوظيفة', 'text'], ['phone', 'الهاتف', 'ltr'], ['groupText', 'المجموعات المسؤولة', 'text'], ['salary', 'المرتب', 'money'], ['statusText', 'الحالة', 'badge']],
     filters: [{ key: 'role', label: 'الوظيفة', options: STAFF_ROLES.map((r) => ({ value: r, label: r })), test: (r, v) => r.role === v }, { key: 'status', label: 'الحالة', options: statusOpts('staff'), test: (r, v) => r.status === v }] });
 }
@@ -1278,16 +1286,26 @@ async function openReportDialog(ctx, c, date, onDone) {
     { name: 'diapers', label: 'مرات الحفاض / الحمام', type: 'number' }, { name: 'temperature', label: 'الحرارة / الحالة الصحية', type: 'text', full: true },
     { name: 'activities', label: 'أنشطة اليوم', type: 'textarea' }, { name: 'notes', label: 'ملاحظات لولي الأمر', type: 'textarea' }],
     { mood: old?.mood, napMinutes: old?.napMinutes, breakfast: old?.meals?.breakfast, lunch: old?.meals?.lunch, snack: old?.meals?.snack, diapers: old?.diapers, temperature: old?.temperature, activities: old?.activities, notes: old?.notes });
+  const gal = hasFeat('gallery'); let dayPhotos = []; const sel = new Set(old?.photoIds || []); let firstLoad = !old || !old.photoIds; const photoBox = h('div', { class: 'stack' });
+  const drawPhotos = async (before) => {
+    dayPhotos = (await ctx.adapter.all('photos')).filter((p) => p.date === date && p.childIds.includes(c.id)).sort(photoDesc);
+    if (firstLoad) { dayPhotos.forEach((p) => sel.add(p.id)); firstLoad = false; } if (before) dayPhotos.forEach((p) => { if (!before.has(p.id)) sel.add(p.id); });
+    for (const id of [...sel]) if (!dayPhotos.some((p) => p.id === id)) sel.delete(id);
+    photoBox.replaceChildren(h('h3', {}, 'صور اليوم (تُرسل مع التقرير)'), dayPhotos.length ? h('div', { class: 'gallery' }, dayPhotos.map((p) => photoThumb(p, { selected: sel.has(p.id), onToggle: (v) => { v ? sel.add(p.id) : sel.delete(p.id); } }))) : emptyBox('لا توجد صور لهذا الطفل اليوم'),
+      btn('📤 إضافة صور', async () => { const before = new Set(dayPhotos.map((p) => p.id)); const n = await openPhotoUpload(ctx, { childId: c.id, date }); if (n) await drawPhotos(before); }, 'btn-secondary btn-sm'));
+  };
+  if (gal) await drawPhotos();
   const save = async () => {
-    const { values, errors } = form.read(); if (Object.keys(errors).length) { form.showErrors(errors); return null; }
+    const { values, errors } = form.read(); if (Object.keys(errors).length) { form.showErrors(errors); return null; } if (gal) values.photoIds = [...sel];
     try { return await saveDailyReport(ctx.adapter, { childId: c.id, date, fields: values }); } catch (e) { if (e instanceof ValidationError) { form.showErrors(e.errors); return null; } throw e; }
   };
   const status = old?.sentAt ? alertBox(`أُرسل هذا التقرير ${formatDateTime(old.sentAt)}. أي تعديل سيعيده إلى «لم يُرسل».`) : null;
-  return openDialog({ title: `تقرير اليوم — ${c.name} (${formatDate(date)})`, wide: true, body: h('div', { class: 'stack' }, status, form.el),
+  return openDialog({ title: `تقرير اليوم — ${c.name} (${formatDate(date)})`, wide: true, body: h('div', { class: 'stack' }, status, form.el, gal ? photoBox : null),
     actions: [{ label: 'حفظ', onClick: async ({ close }) => { const rec = await save(); if (!rec) return false; toast('تم حفظ التقرير'); close(true); await onDone?.(); return false; } },
       { label: 'حفظ وإرسال عبر واتساب', kind: 'primary', onClick: async ({ close }) => {
         const rec = await save(); if (!rec) return false;
         const text = fillTemplate(ctx.settings.templates.report, { parent: c.guardianName, child: c.name, center: ctx.settings.centerName || 'الحضانة', date: formatDate(date), report: reportText(rec, att) });
+        if (gal && sel.size) { const ph = dayPhotos.filter((p) => sel.has(p.id)); const sent = await photoShareDialog(ctx, { child: c, photos: ph, text, onSent: () => markReportSent(ctx.adapter, c.id, date) }); if (!sent) { await onDone?.(); return false; } toast('تم فتح واتساب وتعليم التقرير كمُرسل'); close(true); await onDone?.(); return false; }
         openWhatsApp(c.guardianPhone, text); await markReportSent(ctx.adapter, c.id, date); toast('تم فتح واتساب وتعليم التقرير كمُرسل'); close(true); await onDone?.(); return false; } },
       { label: 'إلغاء', kind: 'secondary', value: false }] });
 }
@@ -1624,9 +1642,9 @@ const INV_STATUS = [['open', 'مفتوحة'], ['paid', 'مسدّدة'], ['overdu
 async function renderReports(ctx) {
   const key = ctx.params.key;
   if (!key) return h('div', { class: 'stack' }, pageHead('التقارير', 'كل تقرير يستخدم نفس خدمات الاحتساب المستخدمة في الرئيسية، ويوضّح فترته ومعاييره'),
-    h('div', { class: 'grid-2' }, REPORTS.map((r) => h('a', { class: 'card', href: `#/reports/${r.key}`, style: 'text-decoration:none;color:inherit' }, h('h3', {}, `${REPORT_ICONS[r.key] || '📄'} ${r.title}`), h('p', { class: 'muted small' }, r.desc)))));
-  const rep = REPORTS.find((r) => r.key === key); if (!rep) return emptyBox('التقرير غير موجود');
-  const st = ((ctx.state.rep ??= {})[key] ??= { preset: 'mtd', from: '', to: '', groupId: '', childId: '', status: '', category: '', method: '', invstatus: '' });
+    ...[false, true].filter((g) => !g || hasFeat('staffhr')).flatMap((g) => [g ? h('h2', { style: 'margin:18px 0 6px' }, 'تقارير الموارد البشرية') : null, h('div', { class: 'grid-2' }, REPORTS.filter((r) => !!r.hr === g).map((r) => h('a', { class: 'card', href: `#/reports/${r.key}`, style: 'text-decoration:none;color:inherit' }, h('h3', {}, `${REPORT_ICONS[r.key] || '📄'} ${r.title}`), h('p', { class: 'muted small' }, r.desc))))]));
+  const rep = REPORTS.find((r) => r.key === key); if (!rep || (rep.hr && !hasFeat('staffhr'))) return emptyBox('التقرير غير موجود');
+  const st = ((ctx.state.rep ??= {})[key] ??= { preset: 'mtd', from: '', to: '', groupId: '', childId: '', status: '', category: '', method: '', invstatus: '', month: todayStr().slice(0, 7), staffId: '' });
   const root = h('div', { class: 'stack' });
   async function paint() {
     const snap = await loadSnapshot(ctx.adapter);
@@ -1638,11 +1656,13 @@ async function renderReports(ctx) {
     if (F.includes('group')) ctl.push(sel('groupId', 'المجموعة', snap.groups.map((g) => [g.id, groupLabel(g)])));
     if (F.includes('child')) ctl.push(sel('childId', 'الطفل', snap.children.map((c) => [c.id, `${c.name} — ${c.code}`]), rep.needsChild ? '— اختر —' : 'الكل'));
     if (F.includes('method')) ctl.push(sel('method', 'وسيلة الدفع', ctx.settings.paymentMethods.map((m) => [m, m])));
-    if (F.includes('category')) ctl.push(sel('category', 'التصنيف', ctx.settings.expenseCategories.map((c) => [c, c])));
+    if (F.includes('category')) ctl.push(sel('category', 'التصنيف', [...new Set([...ctx.settings.expenseCategories, 'سلف موظفين', 'تأمينات'])].map((c) => [c, c])));
     if (F.includes('invstatus')) ctl.push(sel('invstatus', 'حالة الفاتورة', INV_STATUS));
+    if (F.includes('month')) ctl.push(sel('month', 'الشهر', Array.from({ length: 12 }, (_, i) => addMonths(monthStart(snap.today), i - 11).slice(0, 7)).map((m) => [m, monthName(m)]), null));
+    if (F.includes('staff')) ctl.push(sel('staffId', 'الموظف', snap.staff.map((x) => [x.id, x.name])));
     const range = F.includes('period') ? presetRange(st.preset, snap.today, { from: st.from, to: st.to }) : null; const bar = h('div', { class: 'filterbar noprint' }, ctl);
     if (F.includes('period') && !range) { root.replaceChildren(pageHead(rep.title), card(null, bar, alertBox('حدّد فترة صحيحة (البداية ≤ النهاية).', 'wn'))); return; }
-    const f = { ...(range || {}), groupId: st.groupId, childId: st.childId, status: st.status, category: st.category, method: st.method, invstatus: st.invstatus };
+    const f = { ...(range || {}), groupId: st.groupId, childId: st.childId, status: st.status, category: st.category, method: st.method, invstatus: st.invstatus, month: st.month, staffId: st.staffId };
     let out; try { out = rep.run(snap, f); } catch (e) { root.replaceChildren(pageHead(rep.title), card(null, bar, alertBox(`تعذّر إنشاء التقرير: ${e.message}`, 'er'))); return; }
     const ctxLines = [...(range ? [`الفترة: ${formatRange(range)}`] : []), ...out.context, `أُنشئ: ${formatDateTime(snap.loadedAt)}`]; const cols = normCols(out.columns);
     const exportCsv = () => {
@@ -1650,8 +1670,9 @@ async function renderReports(ctx) {
       const lines = [[rep.title], ...ctxLines.map((l) => [l]), [], ...out.totals.map((t) => [t.label, t.type === 'money' ? toPlain(t.value) : t.value]), [], cols.map((c) => c.label), ...out.rows.map((r) => cols.map((c) => cellv(c, r)))];
       downloadText(`${rep.key}-${todayStr()}.csv`, toCsv(lines[0], lines.slice(1)), 'text/csv');
     };
+    const exportXl = () => exportXlsx(`${rep.key}-${todayStr()}.xlsx`, [{ name: rep.title.slice(0, 28), headers: cols.map((c) => c.label), rows: out.rows.map((r) => cols.map((c) => (c.type === 'money' && Number.isSafeInteger(r[c.key]) ? money2(r[c.key]) : c.type === 'time' ? (r[c.key] ? hhmm(r[c.key]) : '') : r[c.key] ?? ''))) }]);
     const exportPdfRep = () => { if (rep.needsChild && !st.childId) { toast('اختر الطفل أولًا', 'err'); return; } exportPdfDoc({ title: rep.title, subtitle: rep.desc, meta: ctxLines, totals: out.totals, columns: cols, rows: out.rows, fileName: `${rep.title}-${todayStr()}` }); };
-    root.replaceChildren(pageHead(rep.title, rep.desc, h('a', { class: 'btn btn-secondary', href: '#/reports' }, 'كل التقارير'), btn('تصدير PDF', exportPdfRep), btn('تصدير CSV', exportCsv, 'btn-secondary'), btn('طباعة', () => window.print(), 'btn-secondary')),
+    root.replaceChildren(pageHead(rep.title, rep.desc, h('a', { class: 'btn btn-secondary', href: '#/reports' }, 'كل التقارير'), btn('تصدير PDF', exportPdfRep), btn('تصدير CSV', exportCsv, 'btn-secondary'), btn('تصدير Excel', exportXl, 'btn-secondary'), btn('طباعة', () => window.print(), 'btn-secondary')),
       card(null, bar, h('ul', { class: 'small muted' }, ctxLines.map((l) => h('li', {}, l))), out.totals.length ? totalsRow(out.totals) : null, rep.needsChild && !st.childId ? emptyBox('اختر الطفل') : dataTable({ columns: cols, rows: out.rows, pageSize: 100, empty: 'لا توجد بيانات مطابقة' })));
   }
   await paint(); return root;
@@ -1867,25 +1888,434 @@ async function renderStaffAtt(ctx) {
 /* payroll */
 async function renderPayroll(ctx) {
   const st = (ctx.state.pr ??= { month: todayStr().slice(0, 7) }); const today = todayStr();
-  const [allStaff, att, prs, exps] = await Promise.all(['staff', 'staffAtt', 'payroll', 'expenses'].map((s) => ctx.adapter.all(s))); const staff = allStaff.filter((s) => s.status === 'active').sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const [allStaff, att, prs, exps, hrAll] = await Promise.all(['staff', 'staffAtt', 'payroll', 'expenses', 'staffHR'].map((s) => ctx.adapter.all(s))); const hrOn = hasFeat('staffhr'); const hr = hrOn ? hrAll.filter(hrLive) : []; const staff = allStaff.filter((s) => s.status === 'active').sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const first = `${st.month}-01`, next = addMonths(first, 1), dim = daysBetween(first, next); let wd = 0; for (let i = 0; i < dim; i++) if (!isOffDay(addDays(first, i))) wd++;
   const prMap = new Map(prs.map((r) => [r.id, r])), expMap = new Map(exps.map((e) => [e.id, e]));
   const months = []; for (let i = -5; i <= 0; i++) months.push(addMonths(monthStart(today), i).slice(0, 7));
   const sel = h('select', { 'aria-label': 'الشهر', onchange: (e) => { st.month = e.target.value; ctx.rerender(); } }, months.map((m) => h('option', { value: m }, monthName(m)))); sel.value = st.month;
   const rows = staff.map((s) => {
     const rec = prMap.get(`pr|${st.month}|${s.id}`); const paid = rec && expMap.get(rec.expenseId)?.status === 'posted'; const absent = att.filter((a) => a.staffId === s.id && a.date.startsWith(st.month) && a.status === 'absent' && !isOffDay(a.date)).length;
-    const ded = s.salary && wd ? Math.round((s.salary * absent) / wd / 100) * 100 : 0; const bonus = h('input', { type: 'text', dir: 'ltr', 'aria-label': 'مكافأة', placeholder: '0', style: 'width:90px' }), extra = h('input', { type: 'text', dir: 'ltr', 'aria-label': 'خصم إضافي', placeholder: '0', style: 'width:90px' }); const net = h('b', { class: 'num' });
-    const val = (i) => { const p = parseMoney(i.value, { allowZero: true }); return i.value.trim() && p.ok ? p.value : 0; }; const calc = () => (s.salary || 0) - ded + val(bonus) - val(extra); const upd = () => { net.textContent = formatMoney(calc()); }; bonus.oninput = extra.oninput = upd; upd();
+    const H = hrMonth({ s, month: st.month, wd, hr, prs, expMap }); const ded = s.salary && wd ? Math.round((s.salary * absent) / wd / 100) * 100 : 0; const bonus = h('input', { type: 'text', dir: 'ltr', 'aria-label': 'مكافأة', placeholder: '0', style: 'width:68px' }), extra = h('input', { type: 'text', dir: 'ltr', 'aria-label': 'خصم إضافي', placeholder: '0', style: 'width:68px' }); const net = h('b', { class: 'num' });
+    const val = (i) => { const p = parseMoney(i.value, { allowZero: true }); return i.value.trim() && p.ok ? p.value : 0; }; const calc = () => (s.salary || 0) - ded - H.leaveDed - H.pen - H.advTotal + val(bonus) - val(extra); const upd = () => { net.textContent = formatMoney(calc()); }; bonus.oninput = extra.oninput = upd; upd();
     const pay = async () => { const n = (rec?.n || 0) + 1, amount = calc(); if (amount <= 0) { toast('صافي المرتب يجب أن يكون أكبر من صفر', 'err'); return; } if (!(await confirmDialog({ title: `صرف مرتب ${s.name}`, message: `سيُسجَّل مصروف «مرتبات» بقيمة ${formatEGP(amount)}.`, confirmLabel: 'اعتماد وصرف' }))) return;
       const opId = `pr_${st.month}_${s.id}_${n}`; try { await recordExpense(ctx.adapter, { opId, date: today, category: 'مرتبات', payee: s.name, method: ctx.settings.paymentMethods[0] || 'نقدي', amount, reference: `مرتب ${monthName(st.month)}` });
-        await ctx.adapter.tx(['payroll', 'audit'], async (t) => { await t.put('payroll', { id: `pr|${st.month}|${s.id}`, month: st.month, staffId: s.id, salary: s.salary, absentDays: absent, deduction: ded, net: amount, expenseId: `exp_${opId}`, n, paidAt: nowIso() }); await audit(t, 'payroll', 'payroll', `${st.month}|${s.id}`, `صرف مرتب ${s.name} ${monthName(st.month)}: ${formatEGP(amount)}`); }); toast('تم صرف المرتب وتسجيله كمصروف'); ctx.rerender(); } catch (e) { toastError(e); } };
-    return { name: s.name, salary: s.salary || null, absent, ded, bonus, extra, net, paid, rec, pay, has: !!s.salary };
+        await ctx.adapter.tx(['payroll', 'audit'], async (t) => { await t.put('payroll', { id: `pr|${st.month}|${s.id}`, month: st.month, staffId: s.id, salary: s.salary, absentDays: absent, deduction: ded, leaveDed: H.leaveDed, penalty: H.pen, advDed: H.advTotal, adv: H.advs, net: amount, expenseId: `exp_${opId}`, n, paidAt: nowIso() }); await audit(t, 'payroll', 'payroll', `${st.month}|${s.id}`, `صرف مرتب ${s.name} ${monthName(st.month)}: ${formatEGP(amount)}`); }); toast('تم صرف المرتب وتسجيله كمصروف'); ctx.rerender(); } catch (e) { toastError(e); } };
+    return { H, name: s.name, salary: s.salary || null, absent, ded, bonus, extra, net, paid, rec, pay, has: !!s.salary };
   });
   return h('div', { class: 'stack' }, pageHead('المرتبات', 'خصم الغياب = المرتب ÷ أيام العمل × أيام الغياب (دون أيام الإجازة). الصرف يسجَّل كمصروف «مرتبات».'),
     card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'الشهر'), sel), h('div', { class: 'total' }, h('span', { class: 'small muted' }, 'أيام العمل في الشهر'), h('b', {}, String(wd)))),
-      dataTable({ columns: [['name', 'الاسم', 'text'], ['salary', 'المرتب', 'money'], ['absent', 'أيام الغياب', 'count'], ['ded', 'خصم الغياب', 'money'], { label: 'مكافأة', render: (r) => (r.paid ? '' : r.bonus) }, { label: 'خصم إضافي', render: (r) => (r.paid ? '' : r.extra) },
+      dataTable({ columns: [['name', 'الاسم', 'text'], ['salary', 'المرتب', 'money'], ['absent', 'أيام الغياب', 'count'], ['ded', 'خصم الغياب', 'money'], ...(hrOn ? [{ label: 'إجازة بدون مرتب', render: (r) => money$(r.paid ? r.rec.leaveDed : r.H.leaveDed) }, { label: 'جزاءات', render: (r) => money$(r.paid ? r.rec.penalty : r.H.pen) }, { label: 'قسط سلفة', render: (r) => money$(r.paid ? r.rec.advDed : r.H.advTotal) }] : []), { label: 'مكافأة', render: (r) => (r.paid ? '' : r.bonus) }, { label: 'خصم إضافي', render: (r) => (r.paid ? '' : r.extra) },
         { label: 'الصافي', render: (r) => (r.paid ? h('bdi', { class: 'num' }, formatMoney(r.rec.net)) : r.net) }, { label: '', render: (r) => (r.paid ? badge('تم الصرف', 'ok') : r.has ? btn('اعتماد وصرف', r.pay, 'btn-sm') : badge('حدّد المرتب من «المشرفات»', 'wn')) }], rows, empty: 'لا يوجد فريق نشط' })));
 }
+
+/* =====================================================================
+   EXT 2 (v1.7): ألبوم الصور لكل طفل/مجموعة + إرسالها لولي الأمر، السلف والإجازات والجزاءات
+   ===================================================================== */
+const byNameAr = (a, b) => a.name.localeCompare(b.name, 'ar');
+const money$ = (v) => h('bdi', { class: 'num' }, formatMoney(v || 0));
+const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('تعذّر قراءة الصورة')); i.src = src; });
+const photoSrc = (p) => p.thumb || p.dataUrl;
+const photoDesc = (a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt);
+const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|\r\n]+/g, '-').trim().slice(0, 60) || 'صورة';
+async function readPhotoFile(f) { return { dataUrl: await fileToDataUrl(f, 1280, 0.74), thumb: await fileToDataUrl(f, 360, 0.6) }; }
+async function copyImage(dataUrl) {
+  const d = window.nurseryDesktop;
+  if (d && d.copyImage) { try { const r = await d.copyImage(dataUrl); if (r && r.ok) return true; } catch { /* fall through */ } }
+  try {
+    const i = await loadImg(dataUrl); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0);
+    const blob = await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('x'))), 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true;
+  } catch { return false; }
+}
+async function makeCollage(photos) {
+  const imgs = await Promise.all(photos.slice(0, 6).map((p) => loadImg(p.dataUrl))); const n = imgs.length; const cols = n <= 3 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols); const W = 640, H = 480, gap = 6;
+  const c = document.createElement('canvas'); c.width = cols * W + (cols - 1) * gap; c.height = rows * H + (rows - 1) * gap; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  imgs.forEach((im, i) => { const cx = (i % cols) * (W + gap), cy = Math.floor(i / cols) * (H + gap); const k = Math.max(W / im.width, H / im.height); const sw = W / k, sh = H / k; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, cx, cy, W, H); });
+  return c.toDataURL('image/jpeg', 0.85);
+}
+async function savePhotos(photos, prefix) {
+  const files = photos.map((p, i) => ({ name: `${safeName(prefix)}-${i + 1}.jpg`, dataUrl: p.dataUrl })); const d = window.nurseryDesktop;
+  if (d && d.saveImages) { const r = await d.saveImages(files); return r && r.ok ? r.folder : null; }
+  for (const f of files) { const a = h('a', { href: f.dataUrl, download: f.name }); document.body.append(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 150)); }
+  return 'مجلد التنزيلات';
+}
+async function updatePhotoTargets(adapter, id, patch) { return adapter.tx(['photos', 'audit'], async (t) => { const p = await t.get('photos', id); if (!p) throw new DomainError('الصورة غير موجودة'); await t.put('photos', { ...p, ...patch }); await audit(t, 'update', 'photos', id, 'تعديل بيانات صورة'); }); }
+
+function photoThumb(p, { selected, onToggle, onOpen, names }) {
+  const cb = onToggle ? h('input', { type: 'checkbox', checked: !!selected, 'aria-label': 'تحديد الصورة', onchange: (e) => onToggle(e.target.checked) }) : null;
+  const who = p.childIds.length ? p.childIds.slice(0, 2).map((id) => names?.get(id) || '—').join('، ') + (p.childIds.length > 2 ? ` +${p.childIds.length - 2}` : '') : 'عامة';
+  return h('div', { class: 'photo' }, h('img', { src: photoSrc(p), alt: p.caption || 'صورة', loading: 'lazy', style: onOpen ? 'cursor:pointer' : '', onclick: onOpen || null }),
+    h('div', {}, h('span', {}, p.caption || '—'), h('span', { class: 'muted' }, `${formatDate(p.date)} · ${who}`), cb ? h('label', { class: 'small' }, cb, ' تحديد') : null));
+}
+async function openPhotoUpload(ctx, { childId = '', date = todayStr() } = {}) {
+  const [kids0, groups0] = await Promise.all([ctx.adapter.all('children'), ctx.adapter.all('groups')]);
+  const kids = kids0.filter((c) => c.status === 'active').sort(byNameAr); const groups = groups0.filter((g) => g.status === 'active');
+  const mode = h('select', { 'aria-label': 'الصور لمن؟' }, [['child', 'طفل أو أكثر'], ['group', 'مجموعة كاملة'], ['all', 'عامة (غير مرتبطة بطفل)']].map(([v, l]) => h('option', { value: v }, l))); mode.value = childId ? 'child' : 'group';
+  const q = h('input', { type: 'search', placeholder: 'ابحث عن طفل', 'aria-label': 'بحث عن طفل' });
+  const kidsBox = h('div', { class: 'checks', style: 'max-height:190px;overflow:auto' }, kids.map((c) => h('label', { 'data-n': c.name }, h('input', { type: 'checkbox', value: c.id, checked: c.id === childId }), c.name)));
+  q.oninput = () => kidsBox.querySelectorAll('label').forEach((l) => { l.hidden = !!q.value.trim() && !l.dataset.n.includes(q.value.trim()); });
+  const kidsWrap = h('div', { class: 'field full' }, h('label', {}, 'الأطفال'), q, kidsBox);
+  const groupsBox = h('div', { class: 'checks' }, groups.map((g) => h('label', {}, h('input', { type: 'checkbox', value: g.id }), groupLabel(g)))); const groupsWrap = h('div', { class: 'field full' }, h('label', {}, 'المجموعات'), groupsBox);
+  const sync = () => { kidsWrap.hidden = mode.value !== 'child'; groupsWrap.hidden = mode.value !== 'group'; }; mode.onchange = sync; sync();
+  const dt = h('input', { type: 'date', dir: 'ltr', value: date, max: todayStr(), 'aria-label': 'تاريخ الصور' }); const cap = h('input', { type: 'text', placeholder: 'تعليق (اختياري)', 'aria-label': 'تعليق' });
+  const file = h('input', { type: 'file', accept: 'image/*', multiple: true, 'aria-label': 'اختيار الصور' }); const err = h('div', { class: 'err', role: 'alert' });
+  const body = h('div', { class: 'stack' }, h('div', { class: 'form-grid' }, h('div', { class: 'field' }, h('label', {}, 'الصور لمن؟'), mode), h('div', { class: 'field' }, h('label', {}, 'تاريخ الصور'), dt), kidsWrap, groupsWrap,
+    h('div', { class: 'field full' }, h('label', {}, 'تعليق'), cap), h('div', { class: 'field full' }, h('label', {}, 'الصور (حتى 12 صورة في المرة)'), file)), err, h('p', { class: 'small muted' }, 'تُصغَّر الصور وتُضغط تلقائيًا وتُحفظ على هذا الجهاز، وتقدر ترجعلها في أي وقت من «ألبوم الصور» أو من ملف الطفل.'));
+  return openDialog({ title: 'رفع صور', wide: true, body, actions: [{ label: 'رفع الصور', onClick: async ({ close }) => {
+    err.textContent = ''; const files = [...file.files]; if (!files.length) { err.textContent = 'اختر صورة واحدة على الأقل'; return false; } if (files.length > 12) { err.textContent = 'الحد الأقصى 12 صورة في المرة'; return false; }
+    if (!dt.value || dt.value > todayStr()) { err.textContent = 'تاريخ غير صالح'; return false; }
+    let childIds = [], groupIds = [];
+    if (mode.value === 'child') { childIds = [...kidsBox.querySelectorAll('input:checked')].map((i) => i.value); if (!childIds.length) { err.textContent = 'اختر طفلًا واحدًا على الأقل'; return false; } }
+    else if (mode.value === 'group') { groupIds = [...groupsBox.querySelectorAll('input:checked')].map((i) => i.value); if (!groupIds.length) { err.textContent = 'اختر مجموعة واحدة على الأقل'; return false; } childIds = kids.filter((c) => groupIds.includes(c.groupId)).map((c) => c.id); if (!childIds.length) { err.textContent = 'لا يوجد أطفال نشطون في المجموعة'; return false; } }
+    const items = []; for (const f of files) { const r = await readPhotoFile(f); items.push({ date: dt.value, childIds, groupIds, caption: cap.value, ...r }); }
+    await addPhotos(ctx.adapter, items); toast(`تمت إضافة ${items.length} صورة`); close(items.length); return false; } }, { label: 'إلغاء', kind: 'secondary', value: 0 }] });
+}
+function photoViewDialog(ctx, p, names, onChange) {
+  return openDialog({ title: p.caption || `صورة ${formatDate(p.date)}`, wide: true, body: h('div', { class: 'stack' }, h('img', { src: p.dataUrl, alt: p.caption || 'صورة', style: 'max-width:100%;max-height:60vh;margin:auto;display:block;border-radius:10px' }),
+    h('p', { class: 'small muted' }, `${formatDate(p.date)} · ${p.childIds.length ? p.childIds.map((id) => names.get(id) || '—').join('، ') : 'عامة'}`)),
+  actions: [{ label: 'حذف الصورة', kind: 'danger', onClick: async ({ close }) => { if (!(await confirmDialog({ title: 'حذف الصورة', message: 'سيتم حذف الصورة نهائيًا من الألبوم.', confirmLabel: 'حذف', danger: true }))) return false; await deletePhoto(ctx.adapter, p.id); close(true); await onChange?.(); return false; } }, { label: 'إغلاق', kind: 'secondary', value: true }] });
+}
+function photoShareDialog(ctx, { child, photos, text, onSent }) {
+  const tag = `${child.name}-${todayStr()}`; const row = h('div', { class: 'gallery' }, photos.map((p, i) => h('div', { class: 'photo' }, h('img', { src: photoSrc(p), alt: '' }), h('div', {}, btn('نسخ الصورة', async () => { toast((await copyImage(p.dataUrl)) ? `تم نسخ الصورة ${i + 1} — الصقها في واتساب بـ Ctrl+V` : 'تعذّر النسخ، استخدم «حفظ الصور»', 'ok'); }, 'btn-secondary btn-sm')))));
+  const tools = h('div', { class: 'row' }, photos.length > 1 ? btn('نسخ الكل كصورة واحدة (كولاج)', async () => { try { toast((await copyImage(await makeCollage(photos))) ? 'تم نسخ الكولاج — الصقه في واتساب بـ Ctrl+V' : 'تعذّر النسخ، استخدم «حفظ الصور»'); } catch (e) { toastError(e); } }, 'btn-secondary') : null,
+    btn('حفظ الصور في فولدر', async () => { try { const f = await savePhotos(photos, tag); if (f) toast(`تم الحفظ في: ${f}`); } catch (e) { toastError(e); } }, 'btn-secondary'));
+  const body = h('div', { class: 'stack' }, alertBox('واتساب لا يسمح للبرامج بإرفاق الصور تلقائيًا. الخطوات: ١) انسخ الصورة (أو الكولاج) من هنا ٢) اضغط «فتح واتساب بالنص» ٣) في المحادثة اضغط Ctrl+V للصق الصورة وأرسلها مع النص.'),
+    h('p', { class: 'small' }, `إلى: ${child.guardianName || 'ولي الأمر'} — ${child.guardianPhone || 'لا يوجد رقم'}`), row, tools, h('div', { class: 'field' }, h('label', {}, 'نص الرسالة'), h('textarea', { rows: 5, readOnly: true }, text)));
+  return openDialog({ title: `إرسال صور ${child.name}`, wide: true, body, actions: [{ label: 'فتح واتساب بالنص', kind: 'primary', onClick: async () => { if (!child.guardianPhone) { toast('لا يوجد رقم لولي الأمر', 'err'); return false; } openWhatsApp(child.guardianPhone, text); await onSent?.(); return true; } }, { label: 'إغلاق', kind: 'secondary', value: false }] });
+}
+const photoMsg = (ctx, child, photos) => `السلام عليكم ${child.guardianName || ''}\nصور ${child.name} من ${ctx.settings.centerName || 'الحضانة'} 📸${photos.map((p) => p.caption).filter(Boolean).length ? `\n${[...new Set(photos.map((p) => p.caption).filter(Boolean))].join(' — ')}` : ''}`;
+async function openBatchShare(ctx, photos) {
+  const kids = new Map((await ctx.adapter.all('children')).map((c) => [c.id, c])); const per = new Map();
+  for (const p of photos) for (const id of p.childIds) { if (!kids.has(id)) continue; if (!per.has(id)) per.set(id, []); per.get(id).push(p); }
+  if (!per.size) { toast('الصور المحددة غير مرتبطة بأطفال', 'err'); return; } const sent = new Set();
+  const rows = [...per.entries()].map(([id, ph]) => ({ c: kids.get(id), ph })).sort((a, b) => byNameAr(a.c, b.c)); const host = h('div');
+  const draw = () => host.replaceChildren(dataTable({ columns: [{ label: 'الطفل', render: (r) => r.c.name }, { label: 'ولي الأمر', render: (r) => `${r.c.guardianName || '—'} ${r.c.guardianPhone ? '' : '(بلا رقم)'}` }, { label: 'عدد الصور', type: 'count', render: (r) => String(r.ph.length) },
+    { label: '', render: (r) => (r.c.guardianPhone ? btn(sent.has(r.c.id) ? 'أُرسل ✓ — إعادة' : 'تجهيز وإرسال', async () => { const ok = await photoShareDialog(ctx, { child: r.c, photos: r.ph, text: photoMsg(ctx, r.c, r.ph), onSent: async () => { sent.add(r.c.id); } }); if (ok) draw(); }, sent.has(r.c.id) ? 'btn-secondary btn-sm' : 'btn-sm') : badge('بلا رقم', 'wn')) }], rows, pageSize: 100 }));
+  draw(); return openDialog({ title: 'إرسال الصور لأولياء الأمور', wide: true, body: h('div', { class: 'stack' }, h('p', { class: 'small muted' }, 'كل ولي أمر يستلم الصور الخاصة بطفله فقط.'), host), actions: [{ label: 'إغلاق', kind: 'secondary', value: true }] });
+}
+async function renderGallery(ctx) {
+  const st = (ctx.state.gal ??= { childId: '', groupId: '', from: '', to: '', q: '', limit: 60 }); const sel = new Set(); const host = h('div', { class: 'stack' });
+  const [kids0, groups0] = await Promise.all([ctx.adapter.all('children'), ctx.adapter.all('groups')]); const kids = kids0.filter((c) => c.status === 'active').sort(byNameAr); const names = new Map(kids0.map((c) => [c.id, c.name])); const kmap = new Map(kids0.map((c) => [c.id, c]));
+  const draw = async () => {
+    const all = (await ctx.adapter.all('photos')).sort(photoDesc); const rows = all.filter((p) => (!st.childId || p.childIds.includes(st.childId)) && (!st.groupId || p.childIds.some((id) => kmap.get(id)?.groupId === st.groupId)) && (!st.from || p.date >= st.from) && (!st.to || p.date <= st.to) && (!st.q || (p.caption || '').includes(st.q)));
+    for (const id of [...sel]) if (!all.some((p) => p.id === id)) sel.delete(id); const mb = all.reduce((n, p) => n + (p.dataUrl?.length || 0) + (p.thumb?.length || 0), 0) / 1048576; const shown = rows.slice(0, st.limit);
+    const chosen = () => all.filter((p) => sel.has(p.id)); const upd = () => { cnt.textContent = `المحدد: ${sel.size}`; };
+    const cnt = h('b', {}); upd();
+    host.replaceChildren(card(null, h('div', { class: 'filterbar' },
+      h('div', { class: 'field' }, h('label', {}, 'الطفل'), (() => { const s = h('select', { onchange: (e) => { st.childId = e.target.value; draw(); } }, h('option', { value: '' }, 'الكل'), kids.map((c) => h('option', { value: c.id }, c.name))); s.value = st.childId; return s; })()),
+      h('div', { class: 'field' }, h('label', {}, 'المجموعة'), (() => { const s = h('select', { onchange: (e) => { st.groupId = e.target.value; draw(); } }, h('option', { value: '' }, 'الكل'), groups0.filter((g) => g.status === 'active').map((g) => h('option', { value: g.id }, groupLabel(g)))); s.value = st.groupId; return s; })()),
+      h('div', { class: 'field' }, h('label', {}, 'من تاريخ'), h('input', { type: 'date', dir: 'ltr', value: st.from, onchange: (e) => { st.from = e.target.value; draw(); } })), h('div', { class: 'field' }, h('label', {}, 'إلى تاريخ'), h('input', { type: 'date', dir: 'ltr', value: st.to, onchange: (e) => { st.to = e.target.value; draw(); } })),
+      h('div', { class: 'field' }, h('label', {}, 'بحث في التعليق'), h('input', { type: 'search', value: st.q, onchange: (e) => { st.q = e.target.value; draw(); } }))),
+    h('div', { class: 'row', style: 'align-items:center' }, btn('📤 رفع صور', async () => { const n = await openPhotoUpload(ctx, { childId: st.childId }); if (n) draw(); }), btn('تحديد المعروض', () => { shown.forEach((p) => sel.add(p.id)); draw(); }, 'btn-secondary'), btn('إلغاء التحديد', () => { sel.clear(); draw(); }, 'btn-secondary'),
+      btn('إرسال المحدد لأولياء الأمور', () => { if (!sel.size) { toast('حدّد صورًا أولًا', 'err'); return; } openBatchShare(ctx, chosen()); }), btn('حذف المحدد', async () => { if (!sel.size) return; if (await confirmDialog({ title: 'حذف الصور المحددة', message: `سيتم حذف ${sel.size} صورة نهائيًا.`, confirmLabel: 'حذف', danger: true })) { for (const id of [...sel]) await deletePhoto(ctx.adapter, id); sel.clear(); draw(); } }, 'btn-secondary'), cnt),
+    h('p', { class: 'small muted' }, `${rows.length} صورة${rows.length !== all.length ? ` (من ${all.length})` : ''} · حجم الألبوم على الجهاز ≈ ${mb.toFixed(1)} ميجابايت — النسخ الاحتياطي يشملها.`)),
+    shown.length ? h('div', { class: 'gallery' }, shown.map((p) => photoThumb(p, { selected: sel.has(p.id), names, onToggle: (v) => { v ? sel.add(p.id) : sel.delete(p.id); upd(); }, onOpen: () => photoViewDialog(ctx, p, names, draw) }))) : emptyBox('لا توجد صور بهذه الفلاتر — اضغط «رفع صور»'),
+    rows.length > shown.length ? btn(`عرض المزيد (${rows.length - shown.length})`, () => { st.limit += 60; draw(); }, 'btn-secondary') : null);
+  };
+  await draw(); return h('div', { class: 'stack' }, pageHead('ألبوم الصور', 'ارفع صور الأنشطة لطفل أو لمجموعة كاملة، وارجعلها وقت ما تحب، وابعتها لولي الأمر مع التقرير اليومي.'), host);
+}
+async function childAlbumCard(ctx, c) {
+  const photos = (await ctx.adapter.all('photos')).filter((p) => p.childIds.includes(c.id)).sort(photoDesc); const sel = new Set(); const names = new Map([[c.id, c.name]]); const host = h('div', { class: 'stack' });
+  const draw = () => host.replaceChildren(photos.length ? h('div', { class: 'gallery' }, photos.slice(0, 18).map((p) => photoThumb(p, { selected: sel.has(p.id), names, onToggle: (v) => { v ? sel.add(p.id) : sel.delete(p.id); }, onOpen: () => photoViewDialog(ctx, p, names, ctx.rerender) }))) : emptyBox('لا توجد صور لهذا الطفل بعد'),
+    h('div', { class: 'row' }, btn('📤 رفع صور لهذا الطفل', async () => { const n = await openPhotoUpload(ctx, { childId: c.id }); if (n) ctx.rerender(); }), btn('إرسال المحدد لولي الأمر', () => { const ph = photos.filter((p) => sel.has(p.id)); if (!ph.length) { toast('حدّد صورًا أولًا', 'err'); return; } photoShareDialog(ctx, { child: c, photos: ph, text: photoMsg(ctx, c, ph) }); }, 'btn-secondary'),
+      photos.length > 18 ? h('a', { class: 'btn btn-secondary', href: '#/gallery', onclick: () => { (ctx.state.gal ??= {}).childId = c.id; } }, `كل الصور (${photos.length})`) : null));
+  draw(); return card(`ألبوم الصور (${photos.length})`, host);
+}
+
+/* ---- السلف والإجازات والجزاءات ---- */
+const LEAVE_TYPES = { annual: 'اعتيادية', casual: 'عارضة', sick: 'مرضية', unpaid: 'بدون مرتب' };
+const annualAllow = () => Number(app.settings.annualLeaveDays) || 21;
+const hrLive = (r) => r.status !== 'void';
+function workDates(from, to) { const out = []; for (let d = from, i = 0; d <= to && i < 120; d = addDays(d, 1), i++) if (!isOffDay(d)) out.push(d); return out; }
+function advPaid(prs, expMap, id) { let s = 0; for (const r of prs) if (expMap.get(r.expenseId)?.status === 'posted') for (const a of r.adv || []) if (a.id === id) s += a.amt; return s; }
+function leaveUsed(hr, staffId, year) { return hr.filter((r) => hrLive(r) && r.type === 'leave' && r.staffId === staffId && (r.leaveType === 'annual' || r.leaveType === 'casual')).reduce((n, r) => n + (r.dates || []).filter((d) => d.startsWith(year)).length, 0); }
+function hrMonth({ s, month, wd, hr, prs, expMap }) {
+  const mine = hr.filter((r) => r.staffId === s.id && hrLive(r)); const day = s.salary && wd ? s.salary / wd : 0; const r100 = (v) => Math.round(v / 100) * 100;
+  const unpaidDays = mine.filter((r) => r.type === 'leave' && r.leaveType === 'unpaid').reduce((n, r) => n + (r.dates || []).filter((d) => d.startsWith(month)).length, 0); const leaveDed = r100(day * unpaidDays);
+  let pen = 0; for (const r of mine) if (r.type === 'penalty' && r.date.startsWith(month)) pen += r.mode === 'days' ? r100(day * r.days) : r.amount;
+  const absDed = 0; let room = Math.max(0, (s.salary || 0) - leaveDed - pen - absDed); const advs = []; let advTotal = 0;
+  for (const r of mine) if (r.type === 'advance' && month >= r.startMonth) { const rem = r.amount - advPaid(prs, expMap, r.id); const due = Math.min(r.monthly, rem, room); if (due > 0) { advs.push({ id: r.id, amt: due }); advTotal += due; room -= due; } }
+  return { unpaidDays, leaveDed, pen, advs, advTotal };
+}
+async function addAdvance(adapter, { opId, staffId, date, amount, months, startMonth, method, note }) {
+  const errors = {}; if (!staffId) errors.staffId = 'اختر الموظف'; if (!isDate(date) || date > todayStr()) errors.date = 'تاريخ غير صالح'; if (!okAmount(amount)) errors.amount = 'المبلغ يجب أن يكون أكبر من صفر';
+  if (!Number.isInteger(months) || months < 1 || months > 36) errors.months = 'من 1 إلى 36 شهرًا'; if (!/^\d{4}-\d{2}$/.test(startMonth || '')) errors.startMonth = 'اختر الشهر'; if (!hasText(method)) errors.method = 'اختر وسيلة الدفع';
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  const s = await adapter.get('staff', staffId); if (!s) throw new DomainError('الموظف غير موجود'); const id = `hr_${opId}`; const dup = await adapter.get('staffHR', id); if (dup) return dup;
+  await recordExpense(adapter, { opId, date, category: 'سلف موظفين', payee: s.name, method, amount, reference: 'سلفة', note: note || '' });
+  const rec = { id, type: 'advance', staffId, date, amount, months, monthly: Math.ceil(amount / months / 100) * 100, startMonth, expenseId: `exp_${opId}`, note: (note || '').trim(), status: 'active', createdAt: nowIso() };
+  await adapter.tx(['staffHR', 'audit'], async (t) => { await t.put('staffHR', rec); await audit(t, 'create', 'staffHR', id, `سلفة ${s.name}: ${formatEGP(amount)} على ${months} شهر`); }); return rec;
+}
+async function addPenalty(adapter, { staffId, date, mode, amount, days, reason }) {
+  const errors = {}; if (!staffId) errors.staffId = 'اختر الموظف'; if (!isDate(date) || date > todayStr()) errors.date = 'تاريخ غير صالح'; if (!hasText(reason)) errors.reason = 'سبب الجزاء مطلوب';
+  if (mode === 'days') { if (!Number.isInteger(days) || days < 1 || days > 30) errors.days = 'من 1 إلى 30 يومًا'; } else if (mode === 'amount') { if (!okAmount(amount)) errors.amount = 'المبلغ يجب أن يكون أكبر من صفر'; } else errors.mode = 'اختر نوع الجزاء';
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  const s = await adapter.get('staff', staffId); if (!s) throw new DomainError('الموظف غير موجود'); const id = newId('hr');
+  const rec = { id, type: 'penalty', staffId, date, mode, amount: mode === 'amount' ? amount : null, days: mode === 'days' ? days : null, reason: reason.trim(), status: 'active', createdAt: nowIso() };
+  await adapter.tx(['staffHR', 'audit'], async (t) => { await t.put('staffHR', rec); await audit(t, 'create', 'staffHR', id, `جزاء ${s.name}: ${mode === 'days' ? `${days} يوم` : formatEGP(amount)}`); }); return rec;
+}
+async function addLeave(adapter, { staffId, leaveType, from, to, reason }) {
+  const errors = {}; if (!staffId) errors.staffId = 'اختر الموظف'; if (!LEAVE_TYPES[leaveType]) errors.leaveType = 'اختر نوع الإجازة'; if (!isDate(from)) errors.from = 'تاريخ غير صالح'; if (!isDate(to) || (isDate(from) && to < from)) errors.to = 'تاريخ النهاية قبل البداية';
+  else if (isDate(from) && daysBetween(from, to) > 90) errors.to = 'أقصى مدة 90 يومًا في المرة';
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  const s = await adapter.get('staff', staffId); if (!s) throw new DomainError('الموظف غير موجود'); const dates = workDates(from, to); if (!dates.length) throw new ValidationError({ to: 'الفترة كلها أيام إجازة رسمية' });
+  const id = newId('hr');
+  return adapter.tx(['staffHR', 'staffAtt', 'audit'], async (t) => {
+    const clash = (await t.all('staffHR')).find((r) => r.type === 'leave' && r.staffId === staffId && hrLive(r) && (r.dates || []).some((d) => dates.includes(d))); if (clash) throw new DomainError(`يوجد إجازة مسجلة تتداخل مع هذه الفترة (${formatDate(clash.from)} - ${formatDate(clash.to)})`);
+    const rec = { id, type: 'leave', staffId, leaveType, from, to, dates, days: dates.length, reason: (reason || '').trim(), status: 'active', createdAt: nowIso() }; await t.put('staffHR', rec);
+    for (const d of dates) { const sid = `sa|${d}|${staffId}`; const ex = await t.get('staffAtt', sid); if (ex && ex.status === 'present') continue; await t.put('staffAtt', { id: sid, date: d, staffId, status: 'leave', arrivedAt: null, updatedAt: nowIso() }); }
+    await audit(t, 'create', 'staffHR', id, `إجازة ${LEAVE_TYPES[leaveType]} ${s.name}: ${dates.length} يوم`); return rec;
+  });
+}
+async function voidHR(adapter, id, reason) {
+  if (!hasText(reason)) throw new ValidationError({ reason: 'السبب مطلوب' }); const r = await adapter.get('staffHR', id); if (!r || !hrLive(r)) throw new DomainError('السجل غير موجود أو ملغى');
+  if (r.type === 'advance') { const [prs, exps] = await Promise.all([adapter.all('payroll'), adapter.all('expenses')]); if (advPaid(prs, new Map(exps.map((e) => [e.id, e])), id) > 0) throw new DomainError('تم خصم جزء من السلفة من المرتبات بالفعل — لا يمكن إلغاؤها'); await voidExpense(adapter, r.expenseId, reason); }
+  return adapter.tx(['staffHR', 'staffAtt', 'audit'], async (t) => {
+    await t.put('staffHR', { ...r, status: 'void', voidedAt: nowIso(), voidReason: reason.trim() });
+    if (r.type === 'leave') for (const d of r.dates || []) { const sid = `sa|${d}|${r.staffId}`; const ex = await t.get('staffAtt', sid); if (ex && ex.status === 'leave') await t.del('staffAtt', sid); }
+    await audit(t, 'void', 'staffHR', id, `إلغاء ${r.type === 'advance' ? 'سلفة' : r.type === 'leave' ? 'إجازة' : 'جزاء'}`, reason.trim());
+  });
+}
+function hrFormDialog(title, fields, values, submit, onDone) {
+  const form = buildForm(fields, values);
+  return openDialog({ title, wide: true, body: form.el, actions: [{ label: 'حفظ', onClick: async ({ close }) => { const { values: v, errors } = form.read(); if (Object.keys(errors).length) { form.showErrors(errors); return false; }
+    try { const ok = await submit(v); if (ok === false) return false; } catch (e) { if (e instanceof ValidationError) { form.showErrors(e.errors); return false; } throw e; } toast('تم الحفظ'); close(true); await onDone?.(); return false; } }, { label: 'إلغاء', kind: 'secondary', value: false }] });
+}
+async function renderStaffHR(ctx) {
+  const st = (ctx.state.hr ??= { tab: 'advance', staffId: '' }); const host = h('div', { class: 'stack' }); const today = todayStr();
+  const draw = async () => {
+    const [allStaff, hr, prs, exps] = await Promise.all(['staff', 'staffHR', 'payroll', 'expenses'].map((s) => ctx.adapter.all(s))); const staff = allStaff.filter((s) => s.status === 'active').sort(byNameAr); const nm = new Map(allStaff.map((s) => [s.id, s.name])); const expMap = new Map(exps.map((e) => [e.id, e]));
+    const year = today.slice(0, 4), month = today.slice(0, 7); const live = hr.filter(hrLive); const remOf = (r) => Math.max(0, r.amount - advPaid(prs, expMap, r.id));
+    const first = `${month}-01`, wd = (() => { let n = 0; for (let i = 0; i < daysBetween(first, addMonths(first, 1)); i++) if (!isOffDay(addDays(first, i))) n++; return n; })();
+    const mkOpt = staff.map((s) => ({ value: s.id, label: s.name })); const allow = annualAllow();
+    const summary = dataTable({ columns: [['name', 'الموظف', 'text'], { label: 'رصيد الإجازة السنوية', render: (s) => `${allow - leaveUsed(live, s.id, year)} من ${allow} يوم` }, { label: 'سلف متبقية', render: (s) => money$(live.filter((r) => r.type === 'advance' && r.staffId === s.id).reduce((n, r) => n + remOf(r), 0)) },
+      { label: 'جزاءات هذا الشهر', render: (s) => money$(hrMonth({ s, month, wd, hr: live, prs, expMap }).pen) }, { label: 'إجازة بدون مرتب (هذا الشهر)', type: 'count', render: (s) => String(hrMonth({ s, month, wd, hr: live, prs, expMap }).unpaidDays) }], rows: staff, empty: 'لا يوجد فريق نشط — أضفهم من «المشرفات»' });
+    const tabs = h('div', { class: 'chips', role: 'group', 'aria-label': 'النوع' }, [['advance', 'السلف'], ['leave', 'الإجازات'], ['penalty', 'الجزاءات']].map(([k, l]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.tab === k), onclick: () => { st.tab = k; draw(); } }, l)));
+    const who = h('select', { 'aria-label': 'الموظف', onchange: (e) => { st.staffId = e.target.value; draw(); } }, h('option', { value: '' }, 'كل الموظفين'), staff.map((s) => h('option', { value: s.id }, s.name))); who.value = st.staffId;
+    const vbtn = (r) => (hrLive(r) ? btn('إلغاء', async () => { const reason = await reasonDialog({ title: 'إلغاء السجل', message: r.type === 'advance' ? 'سيُلغى مصروف السلفة أيضًا. لا يمكن إلغاؤها بعد خصم أي قسط.' : r.type === 'leave' ? 'ستُزال أيام الإجازة من حضور الفريق.' : 'سيُلغى الجزاء ولن يُخصم من المرتب.', confirmLabel: 'إلغاء السجل' }); if (!reason) return; try { await voidHR(ctx.adapter, r.id, reason); toast('تم الإلغاء'); draw(); } catch (e) { toastError(e); } }, 'btn-ghost btn-sm') : badge('ملغى', 'gy'));
+    const rows = hr.filter((r) => r.type === st.tab && (!st.staffId || r.staffId === st.staffId)).sort((a, b) => (b.date || b.from || '').localeCompare(a.date || a.from || '') || b.createdAt.localeCompare(a.createdAt)); const emp = { label: 'الموظف', render: (r) => nm.get(r.staffId) || '—' };
+    const cols = st.tab === 'advance' ? [{ label: 'التاريخ', render: (r) => formatDate(r.date) }, emp, { label: 'المبلغ', render: (r) => money$(r.amount) }, { label: 'القسط الشهري', render: (r) => money$(r.monthly) }, { label: 'يبدأ من', render: (r) => monthName(r.startMonth) }, { label: 'المتبقي', render: (r) => (hrLive(r) ? money$(remOf(r)) : '—') }, { label: 'الحالة', render: (r) => (!hrLive(r) ? badge('ملغاة', 'gy') : remOf(r) === 0 ? badge('تم السداد', 'ok') : badge('جارية', 'wn')) }, { label: '', render: vbtn }]
+      : st.tab === 'leave' ? [{ label: 'النوع', render: (r) => LEAVE_TYPES[r.leaveType] }, emp, { label: 'من', render: (r) => formatDate(r.from) }, { label: 'إلى', render: (r) => formatDate(r.to) }, { label: 'أيام العمل', type: 'count', render: (r) => String(r.days) }, { label: 'السبب', render: (r) => r.reason || '—' }, { label: '', render: vbtn }]
+        : [{ label: 'التاريخ', render: (r) => formatDate(r.date) }, emp, { label: 'النوع', render: (r) => (r.mode === 'days' ? `خصم ${r.days} يوم` : 'مبلغ ثابت') }, { label: 'القيمة', render: (r) => (r.mode === 'days' ? `${r.days} يوم` : money$(r.amount)) }, { label: 'السبب', render: (r) => r.reason }, { label: '', render: vbtn }];
+    host.replaceChildren(card('ملخص الفريق', summary, h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'small muted' }, `الإجازة السنوية المسموحة: ${allow} يوم (اعتيادي + عارضة)`), btn('تغيير', async () => { const v = prompt('عدد أيام الإجازة السنوية للموظف الواحد', String(allow)); const n = Number(String(v ?? '').replace(/[٠-٩]/g, (d) => AR_DIG.indexOf(d))); if (v != null && Number.isInteger(n) && n > 0 && n <= 90) { await touchSettings({ annualLeaveDays: n }); draw(); } }, 'btn-ghost btn-sm'))),
+      card(null, tabs, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'الموظف'), who)), dataTable({ columns: cols, rows, empty: 'لا توجد سجلات' })));
+  };
+  const staffOf = async () => (await ctx.adapter.all('staff')).filter((s) => s.status === 'active').sort(byNameAr); const so = (staff) => staff.map((s) => ({ value: s.id, label: s.name }));
+  const addAdv = async () => { const staff = await staffOf(); const mons = []; for (let i = 0; i <= 3; i++) mons.push(addMonths(monthStart(today), i).slice(0, 7)); const opId = newId('adv');
+    hrFormDialog('سلفة جديدة', [{ name: 'staffId', label: 'الموظف', type: 'select', required: true, options: so(staff) }, { name: 'date', label: 'تاريخ الصرف', type: 'date', required: true }, { name: 'amount', label: 'مبلغ السلفة', type: 'money', required: true }, { name: 'months', label: 'عدد شهور الخصم', type: 'number', required: true, hint: 'يُخصم القسط تلقائيًا في كشف المرتبات' },
+      { name: 'startMonth', label: 'يبدأ الخصم من', type: 'select', required: true, options: mons.map((m) => ({ value: m, label: monthName(m) })) }, { name: 'method', label: 'وسيلة الدفع', type: 'select', required: true, options: optList(ctx.settings.paymentMethods) }, { name: 'note', label: 'ملاحظة', type: 'text', full: true }],
+    { date: today, months: 1, startMonth: mons[0], method: ctx.settings.paymentMethods[0] }, (v) => addAdvance(ctx.adapter, { opId, ...v }), () => { st.tab = 'advance'; draw(); }); };
+  const addPen = async () => { const staff = await staffOf(); hrFormDialog('جزاء جديد', [{ name: 'staffId', label: 'الموظف', type: 'select', required: true, options: so(staff) }, { name: 'date', label: 'التاريخ', type: 'date', required: true }, { name: 'mode', label: 'نوع الجزاء', type: 'select', required: true, options: [{ value: 'amount', label: 'مبلغ ثابت' }, { value: 'days', label: 'خصم أيام من المرتب' }] },
+      { name: 'amount', label: 'المبلغ (للمبلغ الثابت)', type: 'money' }, { name: 'days', label: 'عدد الأيام (لخصم الأيام)', type: 'number' }, { name: 'reason', label: 'سبب الجزاء', type: 'textarea', required: true }], { date: today, mode: 'amount' }, (v) => addPenalty(ctx.adapter, v), () => { st.tab = 'penalty'; draw(); }); };
+  const addLv = async () => { const staff = await staffOf(); hrFormDialog('إجازة جديدة', [{ name: 'staffId', label: 'الموظف', type: 'select', required: true, options: so(staff) }, { name: 'leaveType', label: 'نوع الإجازة', type: 'select', required: true, options: Object.entries(LEAVE_TYPES).map(([value, label]) => ({ value, label })) },
+      { name: 'from', label: 'من', type: 'date', required: true }, { name: 'to', label: 'إلى', type: 'date', required: true }, { name: 'reason', label: 'السبب / ملاحظة', type: 'text', full: true }], { from: today, to: today, leaveType: 'annual' }, async (v) => {
+      if (v.leaveType === 'annual' || v.leaveType === 'casual') { const [hr, ] = [await ctx.adapter.all('staffHR')]; const used = leaveUsed(hr, v.staffId, (v.from || today).slice(0, 4)); const n = isDate(v.from) && isDate(v.to) && v.to >= v.from ? workDates(v.from, v.to).length : 0; if (used + n > annualAllow() && !(await confirmDialog({ title: 'تجاوز رصيد الإجازة السنوية', message: `المستخدم ${used} + المطلوب ${n} أكبر من الرصيد (${annualAllow()} يوم). هل تريد المتابعة؟`, confirmLabel: 'متابعة' }))) return false; }
+      return addLeave(ctx.adapter, v); }, () => { st.tab = 'leave'; draw(); }); };
+  await draw(); return h('div', { class: 'stack' }, pageHead('السلف والإجازات والجزاءات', 'تُخصم السلف (أقساط) والجزاءات والإجازات بدون مرتب تلقائيًا في «المرتبات». الإجازات تظهر في «حضور الفريق».', btn('＋ سلفة', addAdv), btn('＋ إجازة', addLv, 'btn-secondary'), btn('＋ جزاء', addPen, 'btn-secondary')), host);
+}
+
+/* =====================================================================
+   EXT 3 (v1.8): الموارد البشرية الاحترافية — حضور بالساعة، بدلات، تأمينات (بمبلغ يحدده المالك)، إضافي، قسيمة مرتب، تقارير
+   ===================================================================== */
+const HR_DEFAULTS = { workStart: '08:00', workEnd: '14:00', graceMin: 10, lateDeduct: 'yes', earlyDeduct: 'yes', overtimeOn: '', otRate: 0, otAfterMin: 30 };
+const hrCfg = () => ({ ...HR_DEFAULTS, ...((app.settings && app.settings.hr) || {}) });
+const tmin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
+const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const r100 = (v) => Math.round(v / 100) * 100;
+const fmtMin = (m) => (m ? `${Math.floor(m / 60)}س ${String(m % 60).padStart(2, '0')}د` : '—');
+const staffAllow = (s) => (s.allowances || []).reduce((n, a) => n + (Number.isSafeInteger(a.amount) ? a.amount : 0), 0);
+function monthWorkDays(month) { const first = `${month}-01`; let n = 0; const dim = daysBetween(first, addMonths(first, 1)); for (let i = 0; i < dim; i++) if (!isOffDay(addDays(first, i))) n++; return n; }
+function dayCalc(rec, s, cfg) {
+  const out = { late: 0, early: 0, worked: null, ot: 0 }; if (!rec || rec.status !== 'present') return out;
+  const a = tmin(rec.inT), b = tmin(rec.outT), st = tmin(s.shiftStart || cfg.workStart), en = tmin(s.shiftEnd || cfg.workEnd); if (st == null || en == null) return out;
+  if (a != null && a - st > cfg.graceMin) out.late = a - st;
+  if (b != null) { if (en - b > cfg.graceMin) out.early = en - b; if (b - en >= cfg.otAfterMin) out.ot = b - en; if (a != null) out.worked = Math.max(0, b - a); }
+  return out;
+}
+function monthAtt(att, s, month, cfg) {
+  const r = { present: 0, absent: 0, leave: 0, lateCnt: 0, lateMin: 0, earlyMin: 0, otMin: 0, workedMin: 0 };
+  for (const a of att) { if (a.staffId !== s.id || !a.date.startsWith(month)) continue;
+    if (a.status === 'present') { r.present++; const d = dayCalc(a, s, cfg); if (d.late) { r.lateCnt++; r.lateMin += d.late; } r.earlyMin += d.early; r.otMin += d.ot; r.workedMin += d.worked || 0; }
+    else if (a.status === 'absent' && !isOffDay(a.date)) r.absent++; else if (a.status === 'leave') r.leave++; }
+  return r;
+}
+function payCalc({ s, month, wd, att, hr, prs, expMap, cfg }) {
+  const basic = s.salary || 0, allow = staffAllow(s), fixed = basic + allow; const m = monthAtt(att, s, month, cfg); const day = wd ? fixed / wd : 0;
+  const sh = Math.max(1, (tmin(s.shiftEnd || cfg.workEnd) ?? 840) - (tmin(s.shiftStart || cfg.workStart) ?? 480)); const minRate = day / sh;
+  const absDed = r100(day * m.absent), lateDed = cfg.lateDeduct === 'yes' ? r100(minRate * m.lateMin) : 0, earlyDed = cfg.earlyDeduct === 'yes' ? r100(minRate * m.earlyMin) : 0;
+  const otPay = cfg.overtimeOn === 'yes' ? r100((m.otMin / 60) * (cfg.otRate || 0)) : 0; const H = hrMonth({ s: { ...s, salary: fixed }, month, wd, hr, prs, expMap });
+  const ins = s.insured === 'yes';
+  return { basic, allow, fixed, m, absent: m.absent, absDed, lateMin: m.lateMin, lateDed, earlyMin: m.earlyMin, earlyDed, otMin: m.otMin, otPay, H, insEmp: ins ? s.insEmp || 0 : 0, insEr: ins ? s.insEr || 0 : 0 };
+}
+function payTotals(c, bonus = 0, extra = 0) { const gross = c.fixed + c.otPay + bonus; const ded = c.absDed + c.lateDed + c.earlyDed + c.H.leaveDed + c.H.pen + c.H.advTotal + c.insEmp + extra; return { gross, ded, net: gross - ded }; }
+/* سجل مرتب مخزَّن → شكل موحَّد (يدعم السجلات القديمة) */
+function recNorm(r) {
+  const o = { basic: r.basic ?? r.salary ?? 0, allow: r.allow || 0, otMin: r.otMin || 0, otPay: r.otPay || 0, bonus: r.bonus || 0, extra: r.extra || 0, absent: r.absentDays || 0, absDed: r.absDed ?? r.deduction ?? 0, lateMin: r.lateMin || 0, lateDed: r.lateDed || 0, earlyMin: r.earlyMin || 0, earlyDed: r.earlyDed || 0, leaveDed: r.leaveDed || 0, pen: r.penalty || 0, advTotal: r.advDed || 0, insEmp: r.insEmp || 0, insEr: r.insEr || 0, net: r.net };
+  o.totalDed = o.absDed + o.lateDed + o.earlyDed + o.leaveDed + o.pen + o.advTotal + o.insEmp + o.extra; o.gross = r.gross ?? o.net + o.totalDed; return o;
+}
+function liveNorm(c, bonus = 0, extra = 0) { const t = payTotals(c, bonus, extra); return { basic: c.basic, allow: c.allow, otMin: c.otMin, otPay: c.otPay, bonus, extra, absent: c.absent, absDed: c.absDed, lateMin: c.lateMin, lateDed: c.lateDed, earlyMin: c.earlyMin, earlyDed: c.earlyDed, leaveDed: c.H.leaveDed, pen: c.H.pen, advTotal: c.H.advTotal, insEmp: c.insEmp, insEr: c.insEr, net: t.net, totalDed: t.ded, gross: t.gross }; }
+function payrollRows(snap, month) {
+  const cfg = hrCfg(), wd = monthWorkDays(month), hr = snap.staffHR.filter(hrLive), expMap = snap.byId.expenses; const prMap = new Map(snap.payroll.map((r) => [r.id, r]));
+  return snap.staff.filter((s) => s.status === 'active' || prMap.has(`pr|${month}|${s.id}`)).sort(byNameAr).map((s) => { const rec = prMap.get(`pr|${month}|${s.id}`); const paid = !!(rec && expMap.get(rec.expenseId)?.status === 'posted');
+    const d = paid ? recNorm(rec) : liveNorm(payCalc({ s, month, wd, att: snap.staffAtt, hr, prs: snap.payroll, expMap, cfg })); return { s, d, paid, rec }; });
+}
+
+/* ---- قسيمة المرتب ---- */
+const SLIP_CSS = `.slip{page-break-after:always;border:1.5px solid #166534;border-radius:10px;padding:16px;margin:0 0 12px}.slip:last-child{page-break-after:auto}.slip h3{margin:0 0 6px;font-size:13pt;color:#166534}.two{display:flex;gap:14px}.two>div{flex:1}.slip table{width:100%;border-collapse:collapse;margin-bottom:8px}.slip td{padding:4px 8px;border-bottom:1px solid #e5e7eb}.slip td:last-child{text-align:left;font-weight:600;white-space:nowrap}.slip .tot td{background:#ecf7f0;font-weight:700}.net{background:#166534;color:#fff;border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;font-size:14pt;font-weight:700;margin:8px 0}.pers{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 14px;font-size:10pt;margin-bottom:8px}.pers span{color:#6b7280}.draft{color:#b45309;font-weight:700}`;
+function slipSection(s, month, d, paid) {
+  const E = pdfEsc, M = (v) => `${E(formatMoney(v))}`; const st = app.settings || {}; const row = (l, v, show = true) => (show ? `<tr><td>${E(l)}</td><td>${M(v)}</td></tr>` : '');
+  const allowRows = (s.allowances || []).filter((a) => a.amount).map((a) => row(a.name || 'بدل', a.amount)).join('');
+  return `<section class="slip"><div class="hdr"><div class="brand">${isLogo(st.logo) ? `<img class="logo" src="${st.logo}" alt="">` : `<div class="logo">${E([...(st.centerName || 'ح')][0])}</div>`}<div><h1>${E(st.centerName || 'الحضانة')}</h1><p>قسيمة مرتب — ${E(monthName(month))}</p></div></div><div class="rt">${paid ? '' : '<span class="draft">مسودة — لم يُصرف بعد</span><br>'}تاريخ الإصدار: ${E(formatDate(todayStr()))}</div></div>
+<div class="pers" style="margin-top:10px"><div><span>الاسم:</span> <b>${E(s.name)}</b></div><div><span>الوظيفة:</span> ${E(s.role || '')}</div><div><span>الرقم القومي:</span> ${E(s.nationalId || '—')}</div><div><span>الرقم التأميني:</span> ${E(s.insNo || '—')}</div><div><span>تاريخ التعيين:</span> ${E(s.hireDate ? formatDate(s.hireDate) : '—')}</div><div><span>الهاتف:</span> ${E(s.phone || '—')}</div></div>
+<div class="two"><div><h3>الاستحقاقات</h3><table>${row('المرتب الأساسي', d.basic)}${allowRows}${row(`ساعات إضافي (${fmtMin(d.otMin)})`, d.otPay, d.otPay > 0)}${row('مكافأة', d.bonus, d.bonus > 0)}<tr class="tot"><td>إجمالي الاستحقاقات</td><td>${M(d.gross)}</td></tr></table></div>
+<div><h3>الاستقطاعات</h3><table>${row(`غياب (${d.absent} يوم)`, d.absDed, d.absDed > 0)}${row(`تأخير (${d.lateMin} د)`, d.lateDed, d.lateDed > 0)}${row(`انصراف مبكر (${d.earlyMin} د)`, d.earlyDed, d.earlyDed > 0)}${row('إجازة بدون مرتب', d.leaveDed, d.leaveDed > 0)}${row('جزاءات', d.pen, d.pen > 0)}${row('قسط سلفة', d.advTotal, d.advTotal > 0)}${row('تأمينات اجتماعية', d.insEmp, d.insEmp > 0)}${row('خصم آخر', d.extra, d.extra > 0)}<tr class="tot"><td>إجمالي الاستقطاعات</td><td>${M(d.totalDed)}</td></tr></table></div></div>
+<div class="net"><span>صافي المرتب</span><span>${M(d.net)} ج.م</span></div><div class="sign"><div>توقيع الموظف</div><div>اعتماد الإدارة${st.ownerName ? ` — ${E(st.ownerName)}` : ''}</div></div></section>`;
+}
+function printSlips(items, month, fileName) {
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>قسيمة مرتب</title><style>${PDF_CSS}${SLIP_CSS}</style></head><body>${items.map((x) => slipSection(x.s, month, x.d, x.paid)).join('')}</body></html>`;
+  return exportPdf({ html, fileName, landscape: false, footerText: `${(app.settings && app.settings.centerName) || 'الحضانة'} — قسائم مرتبات ${monthName(month)}` });
+}
+
+/* ---- بيانات الموظف الإضافية ---- */
+function allowancesField(initial = []) {
+  const list = h('div', { class: 'stack' }); const rows = [];
+  const add = (a = { name: '', amount: '' }) => {
+    const name = h('input', { type: 'text', value: a.name, placeholder: 'اسم البدل (مواصلات…)', 'aria-label': 'اسم البدل', style: 'flex:1 1 150px;width:auto' }); const amount = h('input', { type: 'text', dir: 'ltr', value: Number.isSafeInteger(a.amount) ? toPlain(a.amount) : a.amount, placeholder: 'المبلغ', 'aria-label': 'مبلغ البدل', style: 'flex:0 0 110px;width:auto' });
+    const row = h('div', { class: 'row' }, name, amount, btn('✕', () => { row.remove(); rows.splice(rows.findIndex((x) => x.row === row), 1); }, 'btn-ghost btn-sm')); rows.push({ row, name, amount }); list.append(row);
+  };
+  (initial || []).forEach(add);
+  return { el: h('div', { class: 'stack' }, list, btn('+ إضافة بدل', () => add(), 'btn-secondary btn-sm')), read: () => rows.filter((r) => r.name.value.trim() || r.amount.value.trim()).map((r) => { const p = parseMoney(r.amount.value, { allowZero: true }); return { name: r.name.value.trim(), amount: p.ok ? p.value : NaN }; }) };
+}
+const STAFF_HR_FIELDS = () => [{ name: 'nationalId', label: 'الرقم القومي', type: 'text', ltr: true }, { name: 'allowances', label: 'البدلات الثابتة (مواصلات، وجبات، طبيعة عمل…)', type: 'custom', build: (v) => allowancesField(v) },
+  { name: 'shiftStart', label: 'بداية الدوام (يترك فارغًا = الافتراضي)', type: 'time' }, { name: 'shiftEnd', label: 'نهاية الدوام', type: 'time' },
+  { name: 'insured', label: 'مؤمَّن عليه؟', type: 'select', options: [{ value: 'yes', label: 'نعم' }, { value: 'no', label: 'لا' }] }, { name: 'insNo', label: 'الرقم التأميني', type: 'text', ltr: true },
+  { name: 'insEmp', label: 'مبلغ التأمينات المخصوم من الموظف شهريًا (ج.م)', type: 'money', allowZero: true, hint: 'تحدده أنت — لا يُحسب بنسبة' }, { name: 'insEr', label: 'مبلغ حصة الحضانة من التأمينات شهريًا (ج.م)', type: 'money', allowZero: true }];
+function staffHrErrors(r) {
+  const e = {}; if (r.nationalId && !/^\d{14}$/.test(String(r.nationalId).replace(/[٠-٩]/g, (d) => AR_DIG.indexOf(d)))) e.nationalId = 'الرقم القومي 14 رقمًا';
+  for (const k of ['shiftStart', 'shiftEnd']) if (r[k] && tmin(r[k]) == null) e[k] = 'وقت غير صالح'; if (r.shiftStart && r.shiftEnd && tmin(r.shiftEnd) <= tmin(r.shiftStart)) e.shiftEnd = 'النهاية بعد البداية';
+  for (const k of ['insEmp', 'insEr']) if (r[k] != null && (!Number.isSafeInteger(r[k]) || r[k] < 0)) e[k] = 'قيمة غير صالحة';
+  if (Array.isArray(r.allowances) && r.allowances.some((a) => !a.name || !Number.isSafeInteger(a.amount) || a.amount < 0)) e.allowances = 'لكل بدل اسم ومبلغ صحيح'; return e;
+}
+async function openStaffProfile(ctx, s) {
+  const [att, hr, prs, exps] = await Promise.all(['staffAtt', 'staffHR', 'payroll', 'expenses'].map((x) => ctx.adapter.all(x))); const cfg = hrCfg(); const month = todayStr().slice(0, 7), year = month.slice(0, 4); const live = hr.filter(hrLive); const expMap = new Map(exps.map((e) => [e.id, e]));
+  const m = monthAtt(att, s, month, cfg); const kv = (k, v) => [h('dt', {}, k), h('dd', {}, v || '—')]; const adv = live.filter((r) => r.type === 'advance' && r.staffId === s.id).reduce((n, r) => n + Math.max(0, r.amount - advPaid(prs, expMap, r.id)), 0);
+  const slips = prs.filter((r) => r.staffId === s.id && expMap.get(r.expenseId)?.status === 'posted').sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
+  return openDialog({ title: `ملف الموظف — ${s.name}`, wide: true, body: h('div', { class: 'stack' },
+    card('البيانات', h('dl', { class: 'kv' }, ...kv('الوظيفة', s.role), ...kv('الهاتف', s.phone), ...kv('الرقم القومي', s.nationalId), ...kv('تاريخ التعيين', s.hireDate ? formatDate(s.hireDate) : ''), ...kv('الدوام', `${s.shiftStart || cfg.workStart} → ${s.shiftEnd || cfg.workEnd}${s.shiftStart ? '' : ' (الافتراضي)'}`))),
+    card('المرتب والتأمينات', h('dl', { class: 'kv' }, ...kv('الأساسي', money$(s.salary)), ...(s.allowances || []).flatMap((a) => kv(`بدل ${a.name}`, money$(a.amount))), ...kv('إجمالي الثابت', money$((s.salary || 0) + staffAllow(s))), ...kv('مؤمَّن عليه', s.insured === 'yes' ? 'نعم' : 'لا'), ...kv('الرقم التأميني', s.insNo), ...(s.insured === 'yes' ? [...kv('خصم التأمينات من الموظف', money$(s.insEmp)), ...kv('حصة الحضانة', money$(s.insEr))] : []))),
+    card(`هذا الشهر (${monthName(month)})`, h('dl', { class: 'kv' }, ...kv('أيام الحضور', String(m.present)), ...kv('الغياب', String(m.absent)), ...kv('الإجازات', String(m.leave)), ...kv('التأخير', `${m.lateCnt} مرة — ${m.lateMin} دقيقة`), ...kv('انصراف مبكر', `${m.earlyMin} دقيقة`), ...kv('إضافي', fmtMin(m.otMin)), ...kv('رصيد الإجازة السنوية', `${annualAllow() - leaveUsed(live, s.id, year)} من ${annualAllow()} يوم`), ...kv('سلف متبقية', money$(adv)))),
+    card('آخر القسائم', slips.length ? dataTable({ columns: [{ label: 'الشهر', render: (r) => monthName(r.month) }, { label: 'الصافي', render: (r) => money$(r.net) }, { label: '', render: (r) => btn('قسيمة PDF', () => printSlips([{ s, d: recNorm(r), paid: true }], r.month, `قسيمة-${s.name}-${r.month}`), 'btn-secondary btn-sm') }], rows: slips }) : emptyBox('لا توجد مرتبات مصروفة بعد'))), actions: [{ label: 'إغلاق', kind: 'secondary', value: true }] });
+}
+function settingsHrTab(ctx) {
+  const c = hrCfg(); const yn = [{ value: 'yes', label: 'نعم' }, { value: 'no', label: 'لا' }];
+  const form = buildForm([{ name: 'workStart', label: 'بداية الدوام الافتراضية', type: 'time', required: true }, { name: 'workEnd', label: 'نهاية الدوام الافتراضية', type: 'time', required: true }, { name: 'graceMin', label: 'فترة السماح (دقيقة)', type: 'number', hint: 'لو الحضور بعد البداية بأكتر من فترة السماح يُحتسب التأخير من بداية الدوام' },
+    { name: 'lateDeduct', label: 'خصم التأخير تلقائيًا', type: 'select', options: yn }, { name: 'earlyDeduct', label: 'خصم الانصراف المبكر تلقائيًا', type: 'select', options: yn }, { name: 'overtimeOn', label: 'تفعيل الساعات الإضافية', type: 'select', options: yn },
+    { name: 'otRate', label: 'سعر ساعة الإضافي (ج.م)', type: 'money', allowZero: true, hint: 'يُحسب من وقت الانصراف بعد نهاية الدوام' }, { name: 'otAfterMin', label: 'أقل مدة تُحتسب إضافي (دقيقة)', type: 'number' }, { name: 'annualLeaveDays', label: 'الإجازة السنوية للموظف (يوم)', type: 'number' }],
+  { ...c, otRate: c.otRate, overtimeOn: c.overtimeOn || 'no', annualLeaveDays: annualAllow() });
+  const save = async () => {
+    const { values: v, errors } = form.read(); if (tmin(v.workStart) == null) errors.workStart = 'وقت غير صالح'; if (tmin(v.workEnd) == null) errors.workEnd = 'وقت غير صالح'; else if (tmin(v.workStart) != null && tmin(v.workEnd) <= tmin(v.workStart)) errors.workEnd = 'النهاية بعد البداية';
+    if (v.graceMin == null || v.graceMin > 120) errors.graceMin = 'من 0 إلى 120'; if (v.overtimeOn === 'yes' && !(v.otRate > 0)) errors.otRate = 'حدّد سعر الساعة'; if (v.otAfterMin == null || v.otAfterMin > 240) errors.otAfterMin = 'من 0 إلى 240'; if (!(v.annualLeaveDays >= 1 && v.annualLeaveDays <= 90)) errors.annualLeaveDays = 'من 1 إلى 90';
+    form.showErrors(errors); if (Object.keys(errors).length) return;
+    await saveSettings(ctx.adapter, { hr: { workStart: v.workStart, workEnd: v.workEnd, graceMin: v.graceMin, lateDeduct: v.lateDeduct || 'no', earlyDeduct: v.earlyDeduct || 'no', overtimeOn: v.overtimeOn || 'no', otRate: v.otRate || 0, otAfterMin: v.otAfterMin }, annualLeaveDays: v.annualLeaveDays }, 'تعديل إعدادات الموارد البشرية'); app.settings = (await ctx.adapter.get('settings', 'main')) || app.settings; toast('تم حفظ إعدادات الموارد البشرية');
+  };
+  return card('الدوام والخصومات والإضافي', form.el, h('div', { class: 'row' }, btn('حفظ', save)), h('p', { class: 'small muted' }, 'التأمينات الاجتماعية والبدلات تُحدَّد لكل موظف من «المشرفات» ← تعديل (المبالغ بتحددها إنت ولا تُحسب بنسبة).'));
+}
+
+/* ---- حضور وانصراف الموظفين بالساعة ---- */
+async function saveStaffDay(adapter, { staffId, date, status, inT, outT }) {
+  if (!isDate(date) || date > todayStr()) throw new ValidationError({ date: 'تاريخ غير صالح' });
+  for (const [k, v] of [['inT', inT], ['outT', outT]]) if (v && tmin(v) == null) throw new ValidationError({ [k]: 'وقت غير صالح' });
+  if (inT && outT && tmin(outT) <= tmin(inT)) throw new ValidationError({ outT: 'وقت الانصراف يجب أن يكون بعد الحضور' });
+  return adapter.tx(['staffAtt', 'staff', 'audit'], async (t) => {
+    const s = await t.get('staff', staffId); if (!s) throw new DomainError('الموظف غير موجود'); const id = `sa|${date}|${staffId}`;
+    if (!status) await t.del('staffAtt', id); else await t.put('staffAtt', { id, date, staffId, status, inT: status === 'present' ? inT || '' : '', outT: status === 'present' ? outT || '' : '', arrivedAt: status === 'present' && date === todayStr() ? nowIso() : null, updatedAt: nowIso() });
+    await audit(t, 'staff_att', 'staffAtt', id, `${s.name}: ${status ? SA_ST[status] : 'مسح'} ${date}${inT ? ` ${inT}` : ''}${outT ? `–${outT}` : ''}`);
+  });
+}
+async function renderStaffAttPro(ctx) {
+  const st = (ctx.state.sa ??= { date: todayStr() }); const today = todayStr(); const host = h('div', { class: 'stack' }); const cfg = hrCfg();
+  const draw = async () => {
+    const staff = (await ctx.adapter.all('staff')).filter((s) => s.status === 'active').sort(byNameAr); const att = await ctx.adapter.all('staffAtt'); const day = new Map(att.filter((a) => a.date === st.date).map((a) => [a.staffId, a])); const mon = st.date.slice(0, 7);
+    const go = (s, p) => async () => { try { const r = day.get(s.id); await saveStaffDay(ctx.adapter, { staffId: s.id, date: st.date, status: 'present', inT: r?.inT || '', outT: r?.outT || '', ...p }); await draw(); } catch (e) { if (e instanceof ValidationError) toast(Object.values(e.errors)[0], 'err'); else toastError(e); } };
+    const setSt = (s, status) => async () => { try { await saveStaffDay(ctx.adapter, { staffId: s.id, date: st.date, status, inT: status === 'present' ? (st.date === today ? nowHM() : s.shiftStart || cfg.workStart) : '' }); await draw(); } catch (e) { toastError(e); } };
+    const tin = (s, r, k) => h('input', { type: 'time', dir: 'ltr', value: r?.[k] || '', disabled: !r || r.status !== 'present', 'aria-label': k === 'inT' ? 'وقت الحضور' : 'وقت الانصراف', style: 'width:110px', onchange: (e) => go(s, { [k]: e.target.value })() });
+    const rows = staff.map((s) => ({ s, r: day.get(s.id), c: dayCalc(day.get(s.id), s, cfg) }));
+    host.replaceChildren(isOffDay(st.date) ? alertBox('هذا اليوم إجازة؛ لا يُحتسب فيه غياب.', 'wn') : document.createDocumentFragment(),
+      dataTable({ columns: [{ label: 'الاسم', render: (x) => x.s.name }, { label: 'الحالة', render: (x) => (x.r ? badge(SA_ST[x.r.status], x.r.status === 'present' ? 'ok' : x.r.status === 'absent' ? 'er' : 'info') : badge('لم يُسجَّل', 'gy')) }, { label: 'الحضور', render: (x) => tin(x.s, x.r, 'inT') }, { label: 'الانصراف', render: (x) => tin(x.s, x.r, 'outT') },
+        { label: 'ساعات العمل', render: (x) => fmtMin(x.c.worked) }, { label: 'تأخير', render: (x) => (x.c.late ? badge(`${x.c.late} د`, 'wn') : '—') }, { label: 'انصراف مبكر', render: (x) => (x.c.early ? badge(`${x.c.early} د`, 'wn') : '—') }, { label: 'إضافي', render: (x) => (x.c.ot ? badge(fmtMin(x.c.ot), 'ok') : '—') },
+        { label: 'تسجيل', render: (x) => h('span', { class: 'row' }, btn(x.r?.status === 'present' ? 'حضر ✓' : 'حضر', setSt(x.s, 'present'), 'btn-ok btn-sm'), x.r?.status === 'present' && st.date === today && !x.r.outT ? btn('انصراف الآن', go(x.s, { outT: nowHM() }), 'btn-sm') : null, btn('غاب', setSt(x.s, 'absent'), 'btn-secondary btn-sm'), btn('إجازة', setSt(x.s, 'leave'), 'btn-secondary btn-sm'), x.r ? btn('مسح', setSt(x.s, ''), 'btn-ghost btn-sm') : null) }], rows, empty: 'لا يوجد فريق نشط — أضفهم من «المشرفات»' }),
+      card(`ملخص ${monthName(mon)}`, dataTable({ columns: [{ label: 'الاسم', render: (x) => x.s.name }, ...[['present', 'حضور'], ['absent', 'غياب'], ['leave', 'إجازة'], ['lateCnt', 'مرات التأخير'], ['lateMin', 'دقائق التأخير'], ['earlyMin', 'دقائق مبكر']].map(([k, l]) => ({ label: l, type: 'count', render: (x) => h('bdi', { class: 'num' }, String(x.m[k])) })), { label: 'ساعات العمل', render: (x) => fmtMin(x.m.workedMin) }, { label: 'إضافي', render: (x) => fmtMin(x.m.otMin) }], rows: rows.map((x) => ({ ...x, m: monthAtt(att, x.s, mon, cfg) })) })));
+  };
+  await draw(); return h('div', { class: 'stack' }, pageHead('حضور الفريق', `سجّل وقت الحضور والانصراف. الدوام الافتراضي ${cfg.workStart} → ${cfg.workEnd} وفترة السماح ${cfg.graceMin} دقيقة (من الإعدادات ← الموارد البشرية).`),
+    card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'اليوم'), h('input', { type: 'date', dir: 'ltr', value: st.date, max: today, onchange: (e) => { if (e.target.value && e.target.value <= today) { st.date = e.target.value; draw(); } } }))), host));
+}
+
+/* ---- المرتبات الاحترافية ---- */
+async function renderPayrollPro(ctx) {
+  const st = (ctx.state.pr ??= { month: todayStr().slice(0, 7) }); const today = todayStr(); const snap = await loadSnapshot(ctx.adapter); const rows = payrollRows(snap, st.month); const wd = monthWorkDays(st.month);
+  const months = []; for (let i = -11; i <= 0; i++) months.push(addMonths(monthStart(today), i).slice(0, 7));
+  const sel = h('select', { 'aria-label': 'الشهر', onchange: (e) => { st.month = e.target.value; ctx.rerender(); } }, months.map((m) => h('option', { value: m }, monthName(m)))); sel.value = st.month;
+  const sum = (k) => rows.reduce((n, x) => n + (x.d[k] || 0), 0);
+  const openPay = (x) => payDialog(ctx, snap, st.month, wd, x);
+  const insTotal = rows.filter((x) => x.s.insured === 'yes' && x.s.status === 'active').reduce((n, x) => n + (x.s.insEmp || 0) + (x.s.insEr || 0), 0);
+  const payIns = async () => {
+    if (!(insTotal > 0)) { toast('لا توجد مبالغ تأمينات محدّدة للموظفين', 'err'); return; }
+    if (!(await confirmDialog({ title: `سداد تأمينات ${monthName(st.month)}`, message: `سيُسجَّل مصروف «تأمينات» بقيمة ${formatEGP(insTotal)} (حصة الموظفين + حصة الحضانة).`, confirmLabel: 'تسجيل السداد' }))) return;
+    try { const r = await recordExpense(ctx.adapter, { opId: `ins_${st.month}`, date: today, category: 'تأمينات', payee: 'هيئة التأمينات الاجتماعية', method: ctx.settings.paymentMethods[0] || 'نقدي', amount: insTotal, reference: `تأمينات ${monthName(st.month)}` }); toast(r.duplicate ? 'تم تسجيل سداد هذا الشهر من قبل' : 'تم تسجيل سداد التأمينات كمصروف'); } catch (e) { toastError(e); }
+  };
+  const toX = () => exportXlsx(`payroll-${st.month}.xlsx`, [{ name: 'كشف المرتبات', headers: ['الموظف', 'الوظيفة', 'الأساسي', 'البدلات', 'إضافي', 'مكافأة', 'الإجمالي', 'غياب', 'تأخير ومبكر', 'إجازة وجزاءات', 'قسط سلفة', 'تأمينات', 'خصم آخر', 'الصافي', 'الحالة'], rows: rows.map((x) => [x.s.name, x.s.role, money2(x.d.basic), money2(x.d.allow), money2(x.d.otPay), money2(x.d.bonus), money2(x.d.gross), money2(x.d.absDed), money2(x.d.lateDed + x.d.earlyDed), money2(x.d.leaveDed + x.d.pen), money2(x.d.advTotal), money2(x.d.insEmp), money2(x.d.extra), money2(x.d.net), x.paid ? 'مصروف' : 'لم يُصرف']) }]);
+  return h('div', { class: 'stack' }, pageHead('المرتبات', 'الإجمالي = الأساسي + البدلات + الإضافي + المكافأة، ويُخصم منه الغياب والتأخير والإجازات بدون مرتب والجزاءات وأقساط السلف والتأمينات. المصروف المسجَّل = الصافي.',
+    btn('كشف PDF', () => exportPdfDoc({ title: `كشف مرتبات ${monthName(st.month)}`, meta: [`أيام العمل: ${wd}`], totals: [T('إجمالي الاستحقاقات', sum('gross'), 'money'), T('إجمالي الاستقطاعات', sum('totalDed'), 'money'), T('صافي المرتبات', sum('net'), 'money')], columns: [['name', 'الموظف', 'text'], ['basic', 'الأساسي', 'money'], ['allow', 'بدلات', 'money'], ['ot', 'إضافي', 'money'], ['gross', 'الإجمالي', 'money'], ['ded', 'الاستقطاعات', 'money'], ['net', 'الصافي', 'money'], ['st', 'الحالة', 'text']], rows: rows.map((x) => ({ name: x.s.name, basic: x.d.basic, allow: x.d.allow, ot: x.d.otPay + x.d.bonus, gross: x.d.gross, ded: x.d.totalDed, net: x.d.net, st: x.paid ? 'مصروف' : 'لم يُصرف' })), fileName: `كشف-مرتبات-${st.month}` }), 'btn-secondary'),
+    btn('كل القسائم PDF', () => printSlips(rows.map((x) => ({ s: x.s, d: x.d, paid: x.paid })), st.month, `قسائم-${st.month}`), 'btn-secondary'), btn('Excel', toX, 'btn-secondary'), btn('تسجيل سداد التأمينات', payIns, 'btn-secondary')),
+    card(null, h('div', { class: 'filterbar' }, h('div', { class: 'field' }, h('label', {}, 'الشهر'), sel), h('div', { class: 'total' }, h('span', { class: 'small muted' }, 'أيام العمل'), h('b', {}, String(wd)))),
+      totalsRow([T('إجمالي الاستحقاقات', sum('gross'), 'money'), T('إجمالي الاستقطاعات', sum('totalDed'), 'money'), T('صافي المرتبات', sum('net'), 'money'), T('تأمينات (موظف + حضانة)', rows.reduce((n, x) => n + x.d.insEmp + x.d.insEr, 0), 'money')]),
+      dataTable({ columns: [{ label: 'الموظف', render: (x) => x.s.name }, { label: 'الوظيفة', render: (x) => x.s.role }, { label: 'الإجمالي', render: (x) => money$(x.d.gross) }, { label: 'الاستقطاعات', render: (x) => money$(x.d.totalDed) }, { label: 'الصافي', render: (x) => h('b', { class: 'num' }, formatMoney(x.d.net)) },
+        { label: 'الحالة', render: (x) => (x.paid ? badge('تم الصرف', 'ok') : x.s.salary ? badge('لم يُصرف', 'wn') : badge('حدّد المرتب', 'er')) }, { label: '', render: (x) => btn(x.paid ? 'التفاصيل والقسيمة' : 'تفاصيل وصرف', () => openPay(x), x.paid ? 'btn-secondary btn-sm' : 'btn-sm') }], rows, empty: 'لا يوجد فريق نشط' })));
+}
+function payDialog(ctx, snap, month, wd, x) {
+  const { s, paid, rec } = x; const cfg = hrCfg(); const hr = snap.staffHR.filter(hrLive); const c = paid ? null : payCalc({ s, month, wd, att: snap.staffAtt, hr, prs: snap.payroll, expMap: snap.byId.expenses, cfg });
+  const mk = (ph) => h('input', { type: 'text', dir: 'ltr', placeholder: ph, style: 'width:120px', 'aria-label': ph }); const bonus = mk('مكافأة'), extra = mk('خصم آخر'); const val = (i) => { const p = parseMoney(i.value, { allowZero: true }); return i.value.trim() && p.ok ? p.value : 0; };
+  const d0 = paid ? recNorm(rec) : liveNorm(c); x.cur = d0; const cells = {}; const dd = (l, k, show = true) => (show ? [h('dt', {}, l), h('dd', {}, cells[k] = h('bdi', { class: 'num' }, formatMoney(d0[k])))] : []); const netEl = h('b', { class: 'num' }, formatEGP(d0.net));
+  const upd = () => { if (paid) return; const d = liveNorm(c, val(bonus), val(extra)); x.cur = d; for (const k of ['gross', 'totalDed']) cells[k].textContent = formatMoney(d[k]); netEl.textContent = formatEGP(d.net); };
+  bonus.oninput = extra.oninput = upd;
+  const body = h('div', { class: 'stack' }, h('div', { class: 'grid-2' },
+    card('الاستحقاقات', h('dl', { class: 'kv' }, ...dd('المرتب الأساسي', 'basic'), ...(s.allowances || []).flatMap((a) => [h('dt', {}, `بدل ${a.name}`), h('dd', {}, money$(a.amount))]), ...dd(`إضافي (${fmtMin(d0.otMin)})`, 'otPay', cfg.overtimeOn === 'yes' || d0.otPay > 0), ...(paid ? dd('مكافأة', 'bonus', d0.bonus > 0) : [h('dt', {}, 'مكافأة'), h('dd', {}, bonus)]), ...dd('إجمالي الاستحقاقات', 'gross'))),
+    card('الاستقطاعات', h('dl', { class: 'kv' }, ...dd(`غياب (${d0.absent} يوم)`, 'absDed'), ...dd(`تأخير (${d0.lateMin} د)`, 'lateDed'), ...dd(`انصراف مبكر (${d0.earlyMin} د)`, 'earlyDed'), ...dd('إجازة بدون مرتب', 'leaveDed'), ...dd('جزاءات', 'pen'), ...dd('قسط سلفة', 'advTotal'), ...dd('تأمينات (حصة الموظف)', 'insEmp'), ...(paid ? dd('خصم آخر', 'extra', d0.extra > 0) : [h('dt', {}, 'خصم آخر'), h('dd', {}, extra)]), ...dd('إجمالي الاستقطاعات', 'totalDed')))),
+  h('div', { class: 'total' }, h('span', { class: 'small muted' }, 'صافي المرتب'), netEl), d0.insEr ? h('p', { class: 'small muted' }, `حصة الحضانة من التأمينات (لا تُخصم من الموظف): ${formatEGP(d0.insEr)}`) : null, paid ? alertBox(`صُرف ${formatDateTime(rec.paidAt)}.`) : null);
+  const doPay = async ({ close }) => { const d = x.cur; if (d.net <= 0) { toast('صافي المرتب يجب أن يكون أكبر من صفر', 'err'); return false; }
+    const n = (rec?.n || 0) + 1; const opId = `pr_${month}_${s.id}_${n}`;
+    await recordExpense(ctx.adapter, { opId, date: todayStr(), category: 'مرتبات', payee: s.name, method: ctx.settings.paymentMethods[0] || 'نقدي', amount: d.net, reference: `مرتب ${monthName(month)}` });
+    await ctx.adapter.tx(['payroll', 'audit'], async (t) => { await t.put('payroll', { id: `pr|${month}|${s.id}`, month, staffId: s.id, salary: d.basic, basic: d.basic, allow: d.allow, otMin: d.otMin, otPay: d.otPay, bonus: d.bonus, extra: d.extra, absentDays: d.absent, absDed: d.absDed, deduction: d.absDed, lateMin: d.lateMin, lateDed: d.lateDed, earlyMin: d.earlyMin, earlyDed: d.earlyDed, leaveDed: d.leaveDed, penalty: d.pen, advDed: d.advTotal, adv: c.H.advs, insEmp: d.insEmp, insEr: d.insEr, gross: d.gross, totalDed: d.totalDed, net: d.net, expenseId: `exp_${opId}`, n, paidAt: nowIso() }); await audit(t, 'payroll', 'payroll', `${month}|${s.id}`, `صرف مرتب ${s.name} ${monthName(month)}: ${formatEGP(d.net)}`); });
+    toast('تم صرف المرتب وتسجيله كمصروف'); close(true); ctx.rerender(); return false; };
+  return openDialog({ title: `مرتب ${s.name} — ${monthName(month)}`, wide: true, body, actions: [...(paid ? [] : [{ label: 'اعتماد وصرف', onClick: doPay }]), { label: 'قسيمة PDF', kind: 'secondary', onClick: async () => { await printSlips([{ s, d: x.cur, paid }], month, `قسيمة-${s.name}-${month}`); return false; } }, { label: 'إغلاق', kind: 'secondary', value: true }] });
+}
+
+/* ---- تقارير الموارد البشرية (تُضاف لنظام التقارير) ---- */
+const monthOf = (f) => f.month || todayStr().slice(0, 7);
+REPORTS.push(
+  { key: 'hr_payroll', hr: true, title: 'كشف المرتبات الشهري', desc: 'مرتب كل موظف: الأساسي والبدلات والإضافي والاستقطاعات والصافي، ومعه حالة الصرف.', filters: ['month'],
+    run(snap, f) { const rows = payrollRows(snap, monthOf(f)).map((x) => ({ name: x.s.name, role: x.s.role, basic: x.d.basic, allow: x.d.allow, ot: x.d.otPay + x.d.bonus, gross: x.d.gross, absence: x.d.absDed + x.d.lateDed + x.d.earlyDed, other: x.d.leaveDed + x.d.pen + x.d.extra, adv: x.d.advTotal, ins: x.d.insEmp, net: x.d.net, st: x.paid ? 'مصروف' : 'لم يُصرف' }));
+      return { columns: [['name', 'الموظف', 'text'], ['role', 'الوظيفة', 'text'], ['basic', 'الأساسي', 'money'], ['allow', 'بدلات', 'money'], ['ot', 'إضافي+مكافأة', 'money'], ['gross', 'الإجمالي', 'money'], ['absence', 'غياب/تأخير', 'money'], ['other', 'إجازة/جزاءات', 'money'], ['adv', 'قسط سلفة', 'money'], ['ins', 'تأمينات', 'money'], ['net', 'الصافي', 'money'], ['st', 'الحالة', 'text']], rows,
+        totals: [T('عدد الموظفين', rows.length), T('إجمالي الاستحقاقات', sumKey(rows, 'gross'), 'money'), T('صافي المرتبات', sumKey(rows, 'net'), 'money')], context: [`الشهر: ${monthName(monthOf(f))}`, 'السجلات غير المصروفة تقديرية حتى الصرف'] }; } },
+  { key: 'hr_attendance', hr: true, title: 'حضور وانصراف الموظفين', desc: 'ملخص شهري: الحضور والغياب والإجازات والتأخير والانصراف المبكر وساعات العمل والإضافي.', filters: ['month', 'staff'],
+    run(snap, f) { const cfg = hrCfg(), mo = monthOf(f); const rows = snap.staff.filter((s) => (s.status === 'active' || snap.staffAtt.some((a) => a.staffId === s.id && a.date.startsWith(mo))) && (!f.staffId || s.id === f.staffId)).sort(byNameAr).map((s) => { const m = monthAtt(snap.staffAtt, s, mo, cfg); return { name: s.name, role: s.role, present: m.present, absent: m.absent, leave: m.leave, lateCnt: m.lateCnt, lateMin: m.lateMin, earlyMin: m.earlyMin, worked: fmtMin(m.workedMin), ot: fmtMin(m.otMin) }; });
+      return { columns: [['name', 'الموظف', 'text'], ['role', 'الوظيفة', 'text'], ['present', 'حضور', 'count'], ['absent', 'غياب', 'count'], ['leave', 'إجازة', 'count'], ['lateCnt', 'مرات التأخير', 'count'], ['lateMin', 'دقائق التأخير', 'count'], ['earlyMin', 'دقائق مبكر', 'count'], ['worked', 'ساعات العمل', 'text'], ['ot', 'إضافي', 'text']], rows,
+        totals: [T('إجمالي الغياب', rows.reduce((n, r) => n + r.absent, 0)), T('إجمالي دقائق التأخير', rows.reduce((n, r) => n + r.lateMin, 0))], context: [`الشهر: ${monthName(mo)}`, `الدوام الافتراضي ${cfg.workStart} → ${cfg.workEnd}، السماح ${cfg.graceMin} دقيقة`] }; } },
+  { key: 'hr_insurance', hr: true, title: 'كشف التأمينات الاجتماعية', desc: 'الموظفون المؤمَّن عليهم ومبالغ التأمينات (حصة الموظف وحصة الحضانة) كما حددتها.', filters: [],
+    run(snap) { const rows = snap.staff.filter((s) => s.status === 'active' && s.insured === 'yes').sort(byNameAr).map((s) => ({ name: s.name, role: s.role, nid: s.nationalId || '—', insNo: s.insNo || '—', emp: s.insEmp || 0, er: s.insEr || 0, total: (s.insEmp || 0) + (s.insEr || 0) }));
+      return { columns: [['name', 'الموظف', 'text'], ['role', 'الوظيفة', 'text'], ['nid', 'الرقم القومي', 'text'], ['insNo', 'الرقم التأميني', 'text'], ['emp', 'حصة الموظف', 'money'], ['er', 'حصة الحضانة', 'money'], ['total', 'الإجمالي الشهري', 'money']], rows, totals: [T('عدد المؤمَّن عليهم', rows.length), T('خصم الموظفين', sumKey(rows, 'emp'), 'money'), T('حصة الحضانة', sumKey(rows, 'er'), 'money'), T('إجمالي المستحق شهريًا', sumKey(rows, 'total'), 'money')], context: ['المبالغ من ملف كل موظف (تحدد يدويًا)'] }; } },
+  { key: 'hr_log', hr: true, title: 'السلف والإجازات والجزاءات', desc: 'كل سلفة وإجازة وجزاء مسجَّل في الشهر مع حالته.', filters: ['month', 'staff'],
+    run(snap, f) { const mo = monthOf(f); const typ = { advance: 'سلفة', leave: 'إجازة', penalty: 'جزاء' };
+      const rows = snap.staffHR.filter((r) => (r.date || r.from || '').startsWith(mo) && (!f.staffId || r.staffId === f.staffId)).sort((a, b) => (a.date || a.from).localeCompare(b.date || b.from)).map((r) => ({ date: r.date || r.from, name: nm(snap, 'staff', r.staffId), type: typ[r.type], detail: r.type === 'advance' ? `${r.months} شهر — قسط ${formatMoney(r.monthly)}` : r.type === 'leave' ? `${LEAVE_TYPES[r.leaveType]} — ${r.days} يوم (${formatDate(r.from)} → ${formatDate(r.to)})` : `${r.mode === 'days' ? `خصم ${r.days} يوم` : 'مبلغ ثابت'} — ${r.reason}`, amount: r.type === 'advance' ? r.amount : r.type === 'penalty' && r.mode === 'amount' ? r.amount : null, st: hrLive(r) ? 'ساري' : 'ملغى' }));
+      return { columns: [['date', 'التاريخ', 'date'], ['name', 'الموظف', 'text'], ['type', 'النوع', 'text'], ['detail', 'التفاصيل', 'text'], ['amount', 'المبلغ', 'money'], ['st', 'الحالة', 'text']], rows, totals: [T('عدد السجلات', rows.length), T('إجمالي السلف', sumMoney(rows.filter((r) => r.type === 'سلفة' && r.st === 'ساري').map((r) => r.amount)), 'money')], context: [`الشهر: ${monthName(mo)}`] }; } },
+  { key: 'hr_cost', hr: true, title: 'ملخص تكلفة الموارد البشرية', desc: 'إجمالي الأجور والاستقطاعات وتكلفة التأمينات وصافي ما دُفع للموظفين في الشهر.', filters: ['month'],
+    run(snap, f) { const mo = monthOf(f); const rs = payrollRows(snap, mo); const S = (k) => rs.reduce((n, x) => n + (x.d[k] || 0), 0); const paid = rs.filter((x) => x.paid);
+      const rows = [['إجمالي الاستحقاقات (أساسي + بدلات + إضافي + مكافآت)', S('gross')], ['خصم الغياب والتأخير والانصراف المبكر', S('absDed') + S('lateDed') + S('earlyDed')], ['إجازات بدون مرتب وجزاءات', S('leaveDed') + S('pen')], ['أقساط سلف مستردة', S('advTotal')], ['تأمينات — حصة الموظفين (مخصومة)', S('insEmp')], ['صافي المرتبات', S('net')], ['  منها مصروف فعليًا', paid.reduce((n, x) => n + x.d.net, 0)], ['تأمينات — حصة الحضانة', S('insEr')], ['إجمالي تكلفة الموارد البشرية على الحضانة', S('gross') + S('insEr')]].map(([item, value]) => ({ item, value }));
+      return { columns: [['item', 'البند', 'text'], ['value', 'القيمة', 'money']], rows, totals: [T('عدد الموظفين', rs.length), T('صافي المرتبات', S('net'), 'money'), T('إجمالي التكلفة', S('gross') + S('insEr'), 'money')], context: [`الشهر: ${monthName(mo)}`, 'السجلات غير المصروفة تقديرية'] }; } },
+  { key: 'hr_roster', hr: true, title: 'بيانات الموظفين', desc: 'قائمة الموظفين: الوظيفة، الرقم القومي، الرقم التأميني، المرتب والبدلات وتاريخ التعيين.', filters: [],
+    run(snap) { const rows = snap.staff.slice().sort(byNameAr).map((s) => ({ name: s.name, role: s.role, phone: s.phone || '', nid: s.nationalId || '', insNo: s.insNo || '', ins: s.insured === 'yes' ? 'نعم' : 'لا', basic: s.salary || 0, allow: staffAllow(s), hire: s.hireDate || '', st: STATUS.staff[s.status] }));
+      return { columns: [['name', 'الاسم', 'text'], ['role', 'الوظيفة', 'text'], ['phone', 'الهاتف', 'text'], ['nid', 'الرقم القومي', 'text'], ['insNo', 'الرقم التأميني', 'text'], ['ins', 'مؤمَّن', 'text'], ['basic', 'الأساسي', 'money'], ['allow', 'بدلات', 'money'], ['hire', 'التعيين', 'date'], ['st', 'الحالة', 'text']], rows, totals: [T('عدد الموظفين', rows.length), T('إجمالي الأساسي', sumKey(rows, 'basic'), 'money')], context: ['كل الحالات'] }; } });
+Object.assign(REPORT_ICONS, { hr_payroll: '💰', hr_attendance: '🕒', hr_insurance: '🛡️', hr_log: '📒', hr_cost: '📊', hr_roster: '👩‍🏫' });
 
 /* ---- color themes (saved on this device) ---- */
 const PALETTES = [
@@ -1914,7 +2344,7 @@ function themePicker() {
 }
 const clampLeft = (leftAt, arrivedAt) => (leftAt < arrivedAt && leftAt.slice(0, 16) === arrivedAt.slice(0, 16) ? arrivedAt : leftAt);
 const openThemeDialog = () => openDialog({ title: 'مظهر النظام', body: themePicker(), actions: [{ label: 'تم', value: true }] });
-const STORE_AR = { settings: 'الإعدادات', groups: 'المجموعات', children: 'الأطفال', staff: 'الفريق', attendance: 'الحضور', reports: 'التقارير اليومية', photos: 'الصور', invoices: 'الفواتير', payments: 'الإيصالات', expenses: 'المصروفات', counters: 'العدّادات', staffAtt: 'حضور الفريق', payroll: 'المرتبات', audit: 'سجل التدقيق' };
+const STORE_AR = { settings: 'الإعدادات', groups: 'المجموعات', children: 'الأطفال', staff: 'الفريق', attendance: 'الحضور', reports: 'التقارير اليومية', photos: 'الصور', staffHR: 'السلف والإجازات والجزاءات', invoices: 'الفواتير', payments: 'الإيصالات', expenses: 'المصروفات', counters: 'العدّادات', staffAtt: 'حضور الفريق', payroll: 'المرتبات', audit: 'سجل التدقيق' };
 const splitLines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
 async function openRestoreDialog(ctx, file) {
@@ -2044,7 +2474,7 @@ async function renderCodes(ctx) {
 }
 
 /* ---- الإعدادات (مقسّمة إلى تبويبات) ---- */
-const SETTINGS_TABS = [['center', 'بيانات الحضانة'], ['security', 'الأمان والمظهر'], ['backup', 'النسخ الاحتياطي'], ['audit', 'سجل العمليات'], ['users', 'المستخدمون'], ['support', 'الاشتراك والدعم']];
+const SETTINGS_TABS = [['center', 'بيانات الحضانة'], ['security', 'الأمان والمظهر'], ['backup', 'النسخ الاحتياطي'], ['audit', 'سجل العمليات'], ['users', 'المستخدمون'], ['hr', 'الموارد البشرية'], ['support', 'الاشتراك والدعم']];
 function settingsCenterTab(ctx) {
   const s = ctx.settings;
   const form = buildForm([{ name: 'centerName', label: 'اسم الحضانة', type: 'text', required: true }, { name: 'ownerName', label: 'اسم المسؤول / صاحب الحضانة', type: 'text' }, { name: 'phone', label: 'هاتف الحضانة', type: 'tel' }, { name: 'address', label: 'العنوان', type: 'text' }], s);
@@ -2088,9 +2518,9 @@ async function updatesCard() {
   return card('الإصدار والتحديثات', h('p', {}, 'الإصدار الحالي: ', h('b', { class: 'num', dir: 'ltr' }, info.version)), h('p', { class: 'small muted' }, 'يتحقق البرنامج من التحديثات تلقائيًا عند التشغيل (يلزم اتصال بالإنترنت). بياناتك محفوظة ولا تتأثر بالتحديث.'), h('div', { class: 'row' }, b), msg);
 }
 async function renderSettings(ctx) {
-  const tab = SETTINGS_TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'center';
-  const body = tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? [autoBackupCard(ctx), exportCard(ctx), ...[].concat(await settingsBackupTab(ctx))] : tab === 'audit' ? await settingsAuditTab(ctx) : tab === 'users' ? await usersTab(ctx) : [card('الاشتراك والدعم الفني', supportBlock()), await licenseCard(ctx), await updatesCard(), supportReportCard()];
-  return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والأمان والنسخ الاحتياطي'), tabsNav(SETTINGS_TABS.map(([k, l]) => [k, l, `#/settings/${k}`]), tab),
+  const TABS = SETTINGS_TABS.filter(([k]) => k !== 'hr' || hasFeat('staffhr')); const tab = TABS.some(([k]) => k === ctx.params.tab) ? ctx.params.tab : 'center';
+  const body = tab === 'hr' ? settingsHrTab(ctx) : tab === 'center' ? settingsCenterTab(ctx) : tab === 'security' ? [card('المظهر والألوان', themePicker()), card('قفل البرنامج', pinCard(ctx))] : tab === 'backup' ? [autoBackupCard(ctx), exportCard(ctx), ...[].concat(await settingsBackupTab(ctx))] : tab === 'audit' ? await settingsAuditTab(ctx) : tab === 'users' ? await usersTab(ctx) : [card('الاشتراك والدعم الفني', supportBlock()), await licenseCard(ctx), await updatesCard(), supportReportCard()];
+  return h('div', { class: 'stack' }, pageHead('الإعدادات', 'بيانات الحضانة والأمان والنسخ الاحتياطي'), tabsNav(TABS.map(([k, l]) => [k, l, `#/settings/${k}`]), tab),
     ctx.adapter.volatile ? alertBox('المتصفح لا يسمح بالتخزين الدائم: البيانات ستضيع عند إغلاق الصفحة. افتح الملف في متصفح عادي (ليس وضع التصفح الخفي).', 'er') : null, ...[].concat(body));
 }
 
@@ -2113,8 +2543,8 @@ const renderHelp = () => h('div', { class: 'stack' }, pageHead('طريقة ال�
    ===================================================================== */
 const app = { adapter: null, settings: null, state: {}, current: 'dashboard' };
 const NAV = [['dashboard', '🏠', 'الرئيسية'], ['attendance', '🕒', 'الوصول والانصراف'], ['arrears', '⏳', 'المتأخرات'], ['groups', '🧸', 'المجموعات'], ['children', '🧒', 'الأطفال'],
-  'الإدارة', ['staff', '👩‍🏫', 'المشرفات'], ['staffatt', '📋', 'حضور الفريق'], ['payroll', '💰', 'المرتبات'], ['finance', '💳', 'الاشتراكات والمدفوعات'], ['installments', '🗓️', 'خطط الأقساط'], ['trends', '📈', 'مؤشرات الأداء'], ['reports', '📊', 'التقارير'], ['expenses', '🧾', 'المصروفات'],
-  'الرعاية والتشغيل', ['incidents', '⚠️', 'سجل الحوادث'], ['waitlist', '📝', 'قايمة الانتظار'], ['meals', '🍽️', 'قايمة الطعام'], ['transport', '🚌', 'المواصلات'], ['inventory', '📦', 'المخزون'],
+  'الإدارة', ['staff', '👩‍🏫', 'المشرفات'], ['staffatt', '📋', 'حضور الفريق'], ['payroll', '💰', 'المرتبات'], ['staffhr', '🧑‍💼', 'السلف والإجازات'], ['finance', '💳', 'الاشتراكات والمدفوعات'], ['installments', '🗓️', 'خطط الأقساط'], ['trends', '📈', 'مؤشرات الأداء'], ['reports', '📊', 'التقارير'], ['expenses', '🧾', 'المصروفات'],
+  'الرعاية والتشغيل', ['incidents', '⚠️', 'سجل الحوادث'], ['waitlist', '📝', 'قايمة الانتظار'], ['meals', '🍽️', 'قايمة الطعام'], ['transport', '🚌', 'المواصلات'], ['inventory', '📦', 'المخزون'], ['gallery', '🖼️', 'ألبوم الصور'],
   'الإعدادات', ['messages', '💬', 'رسائل وواتساب'], ['codes', '🗂️', 'التكويدات'], ['settings', '⚙️', 'الإعدادات'], ['help', '❓', 'طريقة الاستخدام']];
 
 async function openQuickSearch() {
@@ -2133,7 +2563,7 @@ function markActive() { document.querySelectorAll('#sidebar .nav a').forEach((a)
 function drawSidebar() {
   const s = app.settings, owner = s.ownerName || 'مدير الحضانة';
   $('sidebar').replaceChildren(h('div', { class: 'brand' }, h('img', { class: 'brand-logo', src: APP_LOGO, alt: '' }), h('span', {}, 'حضانتي')),
-    h('div', { class: 'center-card' }, isLogo(s.logo) ? h('img', { class: 'side-logo', src: s.logo, alt: '' }) : null, h('b', {}, s.centerName || 'اسم الحضانة'), h('a', { class: `badge b-${app.lic && app.lic.state === 'active' && !(app.lic.daysLeft <= 14) ? 'ok' : 'wn'}`, href: '#/settings/support', title: 'الاشتراك والتفعيل' }, app.lic && app.lic.state === 'trial' ? `تجريبي — باقي ${app.lic.trialLeft} يوم` : app.lic && app.lic.state === 'active' ? (app.lic.daysLeft <= 14 ? `ينتهي خلال ${app.lic.daysLeft} يوم` : (app.lic.plan === 'pro' ? 'احترافي' : 'أساسي')) : 'نسخة محلية')),
+    h('div', { class: 'center-card' }, isLogo(s.logo) ? h('img', { class: 'side-logo', src: s.logo, alt: '' }) : null, h('b', {}, s.centerName || 'اسم الحضانة'), h('a', { class: `badge b-${app.lic && app.lic.state === 'active' && !(app.lic.daysLeft <= 14) ? 'ok' : 'wn'}`, href: '#/settings/support', title: 'الاشتراك والتفعيل' }, app.lic && app.lic.state === 'trial' ? `تجريبي — باقي ${app.lic.trialLeft} يوم` : app.lic && app.lic.state === 'active' ? (app.lic.daysLeft <= 14 ? `ينتهي خلال ${app.lic.daysLeft} يوم` : (app.lic.plan === 'pro' ? 'احترافي' : 'أساسي')) : app.lic && app.lic.state === 'grace' ? 'سماح — فعّل الآن' : app.lic && app.lic.state === 'readonly' ? 'قراءة فقط' : 'نسخة محلية')),
     h('button', { class: 'side-search', type: 'button', onclick: openQuickSearch }, h('span', {}, '🔍 ابحث عن طفل'), h('kbd', {}, 'Ctrl K')),
     h('nav', { class: 'nav', 'aria-label': 'التنقل الرئيسي' }, navList().map((n) => (typeof n === 'string' ? h('div', { class: 'sep' }, n) : h('a', { href: `#/${n[0]}`, dataset: { key: n[0] } }, h('span', { class: 'ico', 'aria-hidden': 'true' }, n[1]), n[2] + (PRO_ROUTES.includes(n[0]) && !hasFeat(n[0]) ? ' 🔒' : ''))))),
     h('div', { class: 'side-contact' }, h('small', {}, 'للاشتراك والدعم الفني'), h('b', {}, CONTACT_NAME), h('button', { class: 'side-wa', type: 'button', onclick: () => openWhatsApp(CONTACT_PHONE, 'السلام عليكم، أرغب في الاشتراك في برنامج إدارة الحضانة') }, h('bdi', { dir: 'ltr' }, CONTACT_PHONE), ' 💬')),
@@ -2153,16 +2583,16 @@ async function refreshShell() {
 /* =====================================================================
    EXT 1: الباقات والترخيص، المستخدمون والصلاحيات، النسخ التلقائي، سجل الأخطاء، ما الجديد، Excel
    ===================================================================== */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.8.0';
 const LIC_PUB = 'BGvx2vI6lP71yqQZEwUp4zTutKYOuPmXGrtPJAZ-M0a5uu84pMQruHMxGqi0m-yqY02QzdCWTYwQ5psg3mB9xEk';
-const PRO_FEATURES = { incidents: 'سجل الحوادث', waitlist: 'قايمة الانتظار والتسجيل', installments: 'خطط الأقساط', transport: 'المواصلات', inventory: 'المخزون', meals: 'قايمة الطعام', trends: 'مؤشرات الأداء', health: 'السجل الصحي للأطفال', pickupcards: 'صور وأكواد المفوّضين بالاستلام', excel: 'استيراد وتصدير Excel' };
-const PRO_ROUTES = ['incidents', 'waitlist', 'installments', 'transport', 'inventory', 'meals', 'trends'];
+const PRO_FEATURES = { incidents: 'سجل الحوادث', waitlist: 'قايمة الانتظار والتسجيل', installments: 'خطط الأقساط', transport: 'المواصلات', inventory: 'المخزون', meals: 'قايمة الطعام', trends: 'مؤشرات الأداء', health: 'السجل الصحي للأطفال', pickupcards: 'صور وأكواد المفوّضين بالاستلام', excel: 'استيراد وتصدير Excel', gallery: 'ألبوم الصور وإرسالها لأولياء الأمور', staffhr: 'السلف والإجازات والجزاءات' };
+const PRO_ROUTES = ['incidents', 'waitlist', 'installments', 'transport', 'inventory', 'meals', 'trends', 'gallery', 'staffhr'];
 const ROLES = { manager: 'مدير', accountant: 'حسابات', reception: 'استقبال' };
-const ROLE_ROUTES = { accountant: ['dashboard', 'arrears', 'finance', 'reports', 'expenses', 'payroll', 'messages', 'installments', 'trends', 'children', 'help'], reception: ['dashboard', 'attendance', 'groups', 'children', 'messages', 'incidents', 'waitlist', 'meals', 'transport', 'inventory', 'help'] };
+const ROLE_ROUTES = { accountant: ['dashboard', 'arrears', 'finance', 'reports', 'expenses', 'payroll', 'staffhr', 'messages', 'installments', 'trends', 'children', 'help'], reception: ['dashboard', 'attendance', 'groups', 'children', 'messages', 'incidents', 'waitlist', 'meals', 'transport', 'inventory', 'gallery', 'help'] };
 const b64uEnc = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64uDec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 /* ---- محرك الترخيص: تجربة 7 أيام، ربط بالجهاز، كود لمرة واحدة، حدود، ميزات مخصصة ---- */
-const TRIAL_DAYS = 7;
+const TRIAL_DAYS = 7, GRACE_DAYS = 3;
 let DEVICE = null;
 async function getDevice() {
   if (DEVICE) return DEVICE; const d = window.nurseryDesktop; let info = null;
@@ -2175,7 +2605,7 @@ async function getDevice() {
 }
 const mergeLic = (a = {}, b = {}) => {
   const o = { ...b, ...a }; o.trialStart = [a.trialStart, b.trialStart].filter(Boolean).sort()[0] || ''; o.lastSeen = [a.lastSeen, b.lastSeen].filter(Boolean).sort().pop() || '';
-  o.used = [...new Set([...(a.used || []), ...(b.used || [])])]; o.license = a.license || b.license || '';
+  o.used = [...new Set([...(a.used || []), ...(b.used || [])])]; o.license = a.license || b.license || ''; o.xEnd = [a.xEnd, b.xEnd].filter(Boolean).sort().pop() || '';
   o.wa = [a.wa, b.wa].filter(Boolean).sort((x, y) => (y.m || '').localeCompare(x.m || '') || (y.n || 0) - (x.n || 0))[0] || { m: '', n: 0 }; return o;
 };
 async function readLic() {
@@ -2202,16 +2632,19 @@ async function loadLicense() {
   const tamper = !!(st.lastSeen && today < addDays(st.lastSeen, -1));
   if (!tamper && st.lastSeen !== today && (!st.lastSeen || today > st.lastSeen)) { st.lastSeen = today; dirty = true; }
   const lic = st.license ? await verifyLicense(st.license) : null; const mine = !!(lic && lic.dev === dev.id && (!lic.st || lic.st <= today));
-  const trialLeft = daysBetween(today, addDays(st.trialStart, TRIAL_DAYS));
-  const state = tamper ? 'tamper' : mine ? (lic.exp >= today ? 'active' : 'expired') : trialLeft > 0 ? 'trial' : 'trial_expired';
+  const effEnd = [addDays(st.trialStart, TRIAL_DAYS), st.xEnd || ''].sort().pop(); const trialLeft = daysBetween(today, effEnd);
+  const kind = mine ? 'sub' : 'trial'; const left = mine ? daysBetween(today, lic.exp) + 1 : trialLeft; const since = 1 - left;
+  const state = tamper ? 'tamper' : left > 0 ? (kind === 'sub' ? 'active' : 'trial') : since <= GRACE_DAYS ? 'grace' : 'readonly';
   const mo = today.slice(0, 7); if (!st.wa || st.wa.m !== mo) { st.wa = { m: mo, n: 0 }; dirty = true; }
   if (dirty) await writeLic(st);
-  app.licState = st; app.lic = { ...(mine ? lic : {}), state, dev, trialLeft: Math.max(0, trialLeft), daysLeft: mine ? daysBetween(today, lic.exp) : null };
+  app.licState = st; app.lic = { ...(mine ? lic : {}), state, kind, dev, trialLeft: Math.max(0, trialLeft), daysLeft: mine ? daysBetween(today, lic.exp) : null, graceLeft: state === 'grace' ? GRACE_DAYS - since + 1 : 0 };
+  try { drawLicBar(); } catch { /* ignore */ }
 }
-const lockedState = () => ['tamper', 'expired', 'trial_expired'].includes(app.lic && app.lic.state);
-function hasFeat(k) { const l = app.lic; if (!l) return false; if (l.state === 'trial') return true; if (l.state !== 'active') return false; return l.plan === 'pro' || (l.feat || []).includes(k); }
-const licLimit = (k) => { const l = app.lic; return l && l.state === 'active' ? Number(l[k]) || 0 : 0; }; // 0 = بلا حد
-function planLabel() { const l = app.lic; if (!l) return '—'; if (l.state === 'trial') return `تجريبي (باقي ${l.trialLeft} يوم)`; if (l.state === 'active') return l.plan === 'pro' ? 'احترافي' : 'أساسي'; return l.state === 'expired' ? 'منتهي' : l.state === 'tamper' ? 'تاريخ الجهاز غير صحيح' : 'انتهت التجربة'; }
+const lockedState = () => !!app.lic && app.lic.state === 'tamper';
+const needsGate = () => !!app.lic && ['tamper', 'readonly'].includes(app.lic.state);
+function hasFeat(k) { const l = app.lic; if (!l || l.state === 'tamper') return false; if (l.kind === 'trial') return true; return l.plan === 'pro' || (l.feat || []).includes(k); }
+const licLimit = (k) => { const l = app.lic; return l && l.kind === 'sub' && l.state !== 'tamper' ? Number(l[k]) || 0 : 0; }; // 0 = بلا حد
+function planLabel() { const l = app.lic; if (!l) return '—'; if (l.state === 'trial') return `تجريبي (باقي ${l.trialLeft} يوم)`; if (l.state === 'active') return l.plan === 'pro' ? 'احترافي' : 'أساسي'; return l.state === 'grace' ? `انتهى — فترة سماح (${l.graceLeft} يوم)` : l.state === 'readonly' ? 'قراءة فقط (منتهي)' : 'تاريخ الجهاز غير صحيح'; }
 function waAllow(phone) {
   const dg = (x) => String(x || '').replace(/\D/g, ''); if (dg(phone).slice(-10) === dg(CONTACT_PHONE).slice(-10)) return true;
   const max = licLimit('wa'); if (!max) return true; const st = app.licState || {}; const n = (st.wa && st.wa.n) || 0;
@@ -2222,6 +2655,13 @@ async function activateCode(raw) {
   const code = String(raw || '').trim().replace(/\s+/g, ''); if (app.lic && app.lic.state === 'tamper') return { ok: false, message: 'تاريخ الجهاز غير صحيح. اضبط التاريخ والوقت ثم أعد تشغيل البرنامج.' };
   const p = await verifyLicense(code); if (!p) return { ok: false, message: 'كود التفعيل غير صالح أو تم تعديله. انسخه كاملًا كما وصلك.' };
   const dev = await getDevice(); if (p.dev !== dev.id) return { ok: false, message: 'هذا الكود مخصص لجهاز آخر ولا يعمل على هذا الجهاز.' };
+  if (p.t === 'x') {
+    if (p.exp && p.exp < todayStr()) return { ok: false, message: `انتهت صلاحية كود التمديد بتاريخ ${formatDate(p.exp)}.` };
+    const st0 = await readLic(); if ((st0.used || []).includes(p.sn)) return { ok: false, message: 'كود التمديد هذا استُخدم من قبل ولا يمكن استخدامه مرة أخرى.' };
+    if (app.lic && app.lic.kind === 'sub') return { ok: false, message: 'لديك اشتراك مسجّل على هذا الجهاز، استخدم كود تجديد وليس كود تمديد.' };
+    const base = [addDays(st0.trialStart || todayStr(), TRIAL_DAYS), st0.xEnd || '', todayStr()].sort().pop(); st0.xEnd = addDays(base, Math.max(1, +p.days || 1)); st0.used = [...(st0.used || []), p.sn];
+    await writeLic(st0); await loadLicense(); return { ok: true, message: `تم تمديد الفترة التجريبية ${p.days} يوم حتى ${formatDate(st0.xEnd)}.` };
+  }
   if (p.st && p.st > todayStr()) return { ok: false, message: `هذا الكود يبدأ سريانه بتاريخ ${formatDate(p.st)}. فعّله في هذا التاريخ أو بعده.` };
   if (p.exp < todayStr()) return { ok: false, message: `انتهت صلاحية هذا الكود بتاريخ ${formatDate(p.exp)}.` };
   const st = await readLic(); if (st.license === code) return { ok: false, message: 'هذا الكود مفعّل بالفعل على هذا الجهاز.' };
@@ -2244,17 +2684,33 @@ function activationBox(onDone) {
   return h('div', { class: 'stack' }, h('label', {}, 'كود التفعيل'), ta, h('div', { class: 'row' }, btn('تفعيل الكود', async () => { const r = await activateCode(ta.value); msg.textContent = r.message; msg.style.color = r.ok ? 'var(--ok)' : 'var(--er)'; if (r.ok) { toast(r.message); if (onDone) onDone(); } })), msg);
 }
 function licenseGate() {
-  if (!lockedState()) return Promise.resolve();
+  if (!needsGate()) return Promise.resolve();
   return new Promise((resolve) => {
-    const L = app.lic; const t = { trial_expired: ['انتهت الفترة التجريبية', `انتهت الفترة التجريبية (${TRIAL_DAYS} أيام). لمتابعة الاستخدام فعّل اشتراكك.`], expired: ['انتهى اشتراكك', `انتهى الاشتراك بتاريخ ${formatDate(L.exp)}. جدّد اشتراكك لمتابعة الاستخدام.`], tamper: ['تاريخ الجهاز غير صحيح', 'تم اكتشاف تغيير في تاريخ الجهاز. اضبط التاريخ والوقت على الصحيح ثم أعد تشغيل البرنامج.'] }[L.state];
-    const ov = h('div', { class: 'lic-ov', role: 'dialog', 'aria-modal': 'true' }); const done = () => { ov.remove(); resolve(); };
+    const L = app.lic; const tr = L.kind === 'trial';
+    const t = L.state === 'tamper' ? ['تاريخ الجهاز غير صحيح', 'تم اكتشاف تغيير في تاريخ الجهاز. اضبط التاريخ والوقت على الصحيح ثم أعد تشغيل البرنامج.']
+      : tr ? ['انتهت الفترة التجريبية', `انتهت الفترة التجريبية (${TRIAL_DAYS} أيام) وفترة السماح. البرنامج الآن بوضع القراءة فقط: تقدر تشوف بياناتك وتطبع وتنزّل نسخة احتياطية، والإضافة والتعديل متوقفين لحد التفعيل.`]
+        : ['انتهى اشتراكك', `انتهى الاشتراك بتاريخ ${formatDate(L.exp)} وانتهت فترة السماح. البرنامج الآن بوضع القراءة فقط: تقدر تشوف بياناتك وتطبع وتنزّل نسخة احتياطية، والإضافة والتعديل متوقفين لحد التجديد.`];
+    const others = [...document.body.children]; const prev = others.map((e) => e.inert);
+    const ov = h('div', { class: 'lic-ov', role: 'dialog', 'aria-modal': 'true' }); const done = () => { ov.remove(); others.forEach((e, i) => { e.inert = prev[i]; }); resolve(); };
     ov.append(h('div', { class: 'lic-card stack' }, h('h2', {}, `🔒 ${t[0]}`), h('p', {}, t[1]), alertBox('بياناتك محفوظة بالكامل ولن تُحذف. بعد التفعيل ستجد كل شيء كما تركته.'),
       h('div', { class: 'row', style: 'align-items:center' }, h('span', { class: 'small muted' }, 'رقم جهازك:'), h('b', { class: 'num', dir: 'ltr' }, L.dev.id), copyBtn(L.dev.id)),
       L.state === 'tamper' ? null : h('div', { class: 'stack' }, h('h3', {}, '1) اطلب الاشتراك'), requestBox(), h('h3', {}, '2) فعّل الكود الذي سيصلك'), activationBox(async () => { await refreshShell(); done(); })),
-      h('div', { class: 'row' }, btn('💾 تنزيل نسخة احتياطية من بياناتي', async () => { try { downloadText(`nursery-backup-${todayStr()}.json`, JSON.stringify(await exportBackup(app.adapter))); } catch (e) { toastError(e); } }, 'btn-secondary')),
+      h('div', { class: 'row' }, btn('💾 تنزيل نسخة احتياطية من بياناتي', async () => { try { downloadText(`nursery-backup-${todayStr()}.json`, JSON.stringify(await exportBackup(app.adapter))); } catch (e) { toastError(e); } }, 'btn-secondary'), L.state === 'readonly' ? btn('👁️ متابعة بوضع القراءة فقط', done, 'btn-secondary') : null),
       h('p', { class: 'small muted' }, 'للاشتراك والدعم الفني: ', h('b', {}, CONTACT_NAME), ' · ', h('bdi', { dir: 'ltr' }, CONTACT_PHONE))));
-    document.body.append(ov);
+    others.forEach((e) => { e.inert = true; }); document.body.append(ov);
   });
+}
+function drawLicBar() {
+  let el = document.getElementById('lic-bar'); const L = app.lic; let msg = '', tone = 'wn';
+  if (L) {
+    if (L.state === 'grace') msg = `${L.kind === 'trial' ? 'انتهت الفترة التجريبية' : 'انتهى اشتراكك'} — سيتحول البرنامج لوضع القراءة فقط خلال ${L.graceLeft} يوم. فعّل الآن للاستمرار.`;
+    else if (L.state === 'readonly') { msg = 'وضع القراءة فقط — الاشتراك منتهي. الإضافة والتعديل متوقفين لحد التفعيل.'; tone = 'er'; }
+    else if (L.state === 'trial' && L.trialLeft <= 2) msg = `الفترة التجريبية تنتهي خلال ${L.trialLeft} يوم.`;
+    else if (L.state === 'active' && L.daysLeft <= 7) msg = `ينتهي اشتراكك خلال ${L.daysLeft} يوم — جدّد لتجنب التوقف.`;
+  }
+  if (!msg) { if (el) el.remove(); document.body.classList.remove('has-lic-bar'); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'lic-bar'; document.body.append(el); }
+  el.className = `lic-bar ${tone}`; el.replaceChildren(h('span', {}, msg), h('a', { class: 'btn btn-sm', href: '#/settings/support' }, 'فعّل / جدّد')); document.body.classList.add('has-lic-bar');
 }
 const curActor = () => (app.user && app.user.name) || 'المدير';
 const canRoute = (k) => { const r = (app.user && app.user.role) || 'manager'; return r === 'manager' || (ROLE_ROUTES[r] || []).includes(k); };
@@ -2302,8 +2758,8 @@ async function licenseCard(ctx) {
   const L = app.lic || {}; const kids = (await ctx.adapter.all('children')).filter((c) => c.status === 'active').length; const users = (await ctx.adapter.all('users')).filter((u) => u.status !== 'inactive').length + 1;
   const mu = licLimit('mu'), mc = licLimit('mc'), wa = licLimit('wa'); const used = (a, m) => `${a} / ${m || 'بلا حد'}`;
   const stBadge = L.state === 'active' ? badge(L.plan === 'pro' ? 'احترافي — ساري' : 'أساسي — ساري', 'ok') : L.state === 'trial' ? badge(`تجريبي — باقي ${L.trialLeft} يوم`, 'wn') : badge(planLabel(), 'er');
-  const feats = L.state === 'trial' ? 'كل الميزات (فترة تجريبية)' : L.state === 'active' ? (L.plan === 'pro' ? 'كل الميزات' : ((L.feat || []).map((k) => PRO_FEATURES[k]).filter(Boolean).join('، ') || 'الميزات الأساسية فقط')) : '—';
-  return card('الاشتراك والتفعيل', h('dl', { class: 'kv' }, h('dt', {}, 'الحالة'), h('dd', {}, stBadge), h('dt', {}, 'ينتهي في'), h('dd', {}, L.state === 'active' ? `${formatDate(L.exp)} (باقي ${L.daysLeft} يوم)` : '—'), h('dt', {}, 'مسجّل باسم'), h('dd', {}, L.center ? `${L.center}${L.br ? ` — ${L.br}` : ''}` : '—'),
+  const feats = L.kind === 'trial' ? 'كل الميزات (فترة تجريبية)' : L.kind === 'sub' ? (L.plan === 'pro' ? 'كل الميزات' : ((L.feat || []).map((k) => PRO_FEATURES[k]).filter(Boolean).join('، ') || 'الميزات الأساسية فقط')) : '—';
+  return card('الاشتراك والتفعيل', h('dl', { class: 'kv' }, h('dt', {}, 'الحالة'), h('dd', {}, stBadge), h('dt', {}, 'ينتهي في'), h('dd', {}, L.kind === 'sub' ? `${formatDate(L.exp)} (${L.daysLeft >= 0 ? `باقي ${L.daysLeft} يوم` : 'منتهي'})` : '—'), h('dt', {}, 'مسجّل باسم'), h('dd', {}, L.center ? `${L.center}${L.br ? ` — ${L.br}` : ''}` : '—'),
     h('dt', {}, 'الأطفال'), h('dd', {}, used(kids, mc)), h('dt', {}, 'المستخدمون (شامل المدير)'), h('dd', {}, used(users, mu)), h('dt', {}, 'رسائل الواتساب هذا الشهر'), h('dd', {}, used((app.licState && app.licState.wa && app.licState.wa.n) || 0, wa)), h('dt', {}, 'الميزات المفعّلة'), h('dd', {}, feats),
     h('dt', {}, 'رقم الجهاز'), h('dd', {}, h('div', { class: 'row', style: 'align-items:center' }, h('b', { class: 'num', dir: 'ltr' }, (L.dev && L.dev.id) || '—'), L.dev ? copyBtn(L.dev.id) : null))),
     L.state === 'active' && L.daysLeft <= 14 ? alertBox(`ينتهي اشتراكك خلال ${L.daysLeft} يوم. اطلب التجديد من الأسفل.`, 'wn') : null,
@@ -2353,7 +2809,7 @@ function autoBackupCard(ctx) {
 }
 
 /* ---- ما الجديد ---- */
-const CHANGELOG = [{ v: '1.5.0', date: '2026-12-02', items: ['نظام اشتراك جديد: تجربة 7 أيام بكل الميزات ثم تفعيل بكود خاص بجهازك', 'رقم الجهاز وطلب الاشتراك عبر واتساب بضغطة واحدة', 'حدود حسب الاشتراك: عدد الأطفال والمستخدمين ورسائل الواتساب', 'ميزات إضافية يمكن فتحها لعميل بعينه', 'الكود مربوط بجهازك ويُستخدم مرة واحدة، وقد يبدأ سريانه في تاريخ محدد']}, { v: '1.1.0', date: '2026-11-30', items: ['نسخ احتياطي تلقائي يومي وعند الإغلاق وقبل التحديث مع اختيار فولدر خارجي', 'مستخدمون بصلاحيات (مدير / حسابات / استقبال) وسجل بمن أجرى كل عملية', 'السجل الصحي للأطفال وتنبيهات التطعيمات', 'صور وأكواد للمفوّضين بالاستلام والتحقق وقت التسليم', 'خطط الأقساط مع التذكير بالواتساب', 'سجل الحوادث وقايمة الانتظار والتسجيل', 'قايمة الطعام والمواصلات والمخزون', 'استيراد وتصدير Excel ولوحة مؤشرات الأداء', 'معالج بدء الاستخدام وتقرير الدعم الفني']}];
+const CHANGELOG = [{ v: '1.8.0', date: '2026-12-08', items: ['حضور وانصراف الموظفين بالساعة مع خصم التأخير والانصراف المبكر والساعات الإضافية (اختيارية)', 'بيانات الموظف الكاملة: رقم قومي، بدلات ثابتة، دوام خاص، تأمينات بمبلغ تحدده أنت، وملف موظف شامل', 'مرتبات احترافية بتفصيل الاستحقاقات والاستقطاعات وقسيمة مرتب PDF لكل موظف', 'تسجيل سداد التأمينات كمصروف', '6 تقارير موارد بشرية جديدة (كشف المرتبات، الحضور، التأمينات، السلف والجزاءات، تكلفة الموارد البشرية، بيانات الموظفين)', 'تصدير Excel لكل التقارير']}, { v: '1.7.0', date: '2026-12-07', items: ['ألبوم الصور: ارفع صور لطفل أو مجموعة كاملة، وارجعلها من ملف الطفل أو من الألبوم', 'صور الأنشطة داخل التقرير اليومي وإرسالها لولي الأمر عبر واتساب (نسخ + لصق)', 'السلف والإجازات والجزاءات للموظفين وخصمها تلقائيًا في المرتبات', 'رصيد الإجازة السنوية لكل موظف']}, { v: '1.6.0', date: '2026-12-07', items: ['بعد انتهاء الاشتراك: فترة سماح 3 أيام ثم وضع القراءة فقط (عرض وطباعة ونسخ احتياطي) بدل القفل الكامل', 'كود تمديد الفترة التجريبية']}, { v: '1.5.0', date: '2026-12-02', items: ['نظام اشتراك جديد: تجربة 7 أيام بكل الميزات ثم تفعيل بكود خاص بجهازك', 'رقم الجهاز وطلب الاشتراك عبر واتساب بضغطة واحدة', 'حدود حسب الاشتراك: عدد الأطفال والمستخدمين ورسائل الواتساب', 'ميزات إضافية يمكن فتحها لعميل بعينه', 'الكود مربوط بجهازك ويُستخدم مرة واحدة، وقد يبدأ سريانه في تاريخ محدد']}, { v: '1.1.0', date: '2026-11-30', items: ['نسخ احتياطي تلقائي يومي وعند الإغلاق وقبل التحديث مع اختيار فولدر خارجي', 'مستخدمون بصلاحيات (مدير / حسابات / استقبال) وسجل بمن أجرى كل عملية', 'السجل الصحي للأطفال وتنبيهات التطعيمات', 'صور وأكواد للمفوّضين بالاستلام والتحقق وقت التسليم', 'خطط الأقساط مع التذكير بالواتساب', 'سجل الحوادث وقايمة الانتظار والتسجيل', 'قايمة الطعام والمواصلات والمخزون', 'استيراد وتصدير Excel ولوحة مؤشرات الأداء', 'معالج بدء الاستخدام وتقرير الدعم الفني']}];
 function whatsNewDialog(entry) { return openDialog({ title: `ما الجديد في الإصدار ${entry.v}`, body: h('div', { class: 'stack' }, h('ul', {}, entry.items.map((i) => h('li', {}, i))), h('p', { class: 'small muted' }, 'بياناتك كما هي ولم تتأثر بالتحديث.')), actions: [{ label: 'حسنًا', value: true }] }); }
 async function maybeWhatsNew() {
   const d = window.nurseryDesktop; const info = d && d.getInfo ? await d.getInfo().catch(() => null) : null; const ver = info ? info.version : APP_VERSION;
@@ -2678,6 +3134,7 @@ async function childExtras(ctx, snap, c) {
       rec && (rec.vaccinations || []).length ? dataTable({ columns: [['name', 'التطعيم', 'text'], ['date', 'تاريخ الأخذ', 'date'], ['nextDue', 'الجرعة القادمة', 'date']], rows: rec.vaccinations }) : null, h('div', { class: 'row' }, btn('تعديل السجل الصحي', () => openHealthDialog(ctx, c, rec), 'btn-secondary'))));
     out.push(card('المفوّضون بالاستلام (بصور وأكواد)', (c.pickups || []).length ? h('div', { class: 'row' }, c.pickups.map((p) => h('div', { class: 'card', style: 'padding:10px;text-align:center;min-width:110px' }, p.photo ? h('img', { src: p.photo, alt: '', style: 'width:64px;height:64px;border-radius:10px;object-fit:cover' }) : h('div', { style: 'font-size:34px' }, '👤'), h('div', {}, h('b', {}, p.name)), h('div', { class: 'small muted' }, p.relation || ''), p.code ? h('div', { class: 'small' }, 'الكود: ', h('bdi', { class: 'num', dir: 'ltr' }, p.code)) : null))) : emptyBox('لا يوجد مفوّضون مسجّلون'), h('div', { class: 'row' }, btn('إدارة المفوّضين', () => openPickupsDialog(ctx, c), 'btn-secondary'))));
   } else out.push(card('السجل الصحي وصور المفوّضين 🔒', h('p', { class: 'small muted' }, 'السجل الصحي الكامل وتطعيمات الطفل وصور وأكواد المفوّضين بالاستلام ضمن الباقة الاحترافية.'), h('a', { class: 'btn btn-secondary', href: '#/settings/support' }, 'تفعيل / ترقية الاشتراك')));
+  if (hasFeat('gallery')) out.push(await childAlbumCard(ctx, c));
   return out;
 }
 async function extraAlerts(ctx, snap) {
@@ -2694,7 +3151,7 @@ async function extraAlerts(ctx, snap) {
 defineRoute('dashboard', renderDashboard); defineRoute('attendance', renderAttendance); defineRoute('arrears', renderArrears);
 defineRoute('groups', renderGroups); defineRoute('groups/:id', renderGroupDetail); defineRoute('children', renderChildren); defineRoute('children/:id', renderChildDetail);
 defineRoute('staff', renderStaff); defineRoute('finance/:tab?/:cid?', renderFinance); defineRoute('reports/:key?', renderReports); defineRoute('expenses', renderExpenses);
-defineRoute('staffatt', renderStaffAtt); defineRoute('payroll', renderPayroll); defineRoute('messages', renderMessages); defineRoute('settings/:tab?', renderSettings); defineRoute('codes/:tab?', renderCodes); defineRoute('help', renderHelp);
+defineRoute('staffatt', (c) => (hasFeat('staffhr') ? renderStaffAttPro(c) : renderStaffAtt(c))); defineRoute('payroll', (c) => (hasFeat('staffhr') ? renderPayrollPro(c) : renderPayroll(c))); defineRoute('staffhr', renderStaffHR); defineRoute('gallery', renderGallery); defineRoute('messages', renderMessages); defineRoute('settings/:tab?', renderSettings); defineRoute('codes/:tab?', renderCodes); defineRoute('help', renderHelp);
 defineRoute('incidents', renderIncidents); defineRoute('waitlist', renderWaitlist); defineRoute('installments', renderInstallments); defineRoute('transport', renderTransport); defineRoute('inventory', renderInventory); defineRoute('meals', renderMeals); defineRoute('trends', renderTrends);
 
 // نافذة «يوجد تحديث متاح» (برنامج ويندوز فقط)
@@ -2735,7 +3192,7 @@ function setupUpdates() {
     document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openQuickSearch(); } });
     await startRouter({ mountEl: $('main'), makeCtx: () => ({ adapter: app.adapter, settings: app.settings, state: app.state, rerender, refreshShell }),
       onNavigate: (seg) => { app.current = seg || 'dashboard'; $('sidebar').classList.remove('open'); markActive(); } });
-    setupUpdates(); startExtras(); setInterval(async () => { try { const was = lockedState(); await loadLicense(); if (!was && lockedState()) { await licenseGate(); await refreshShell(); } } catch { /* ignore */ } }, 30 * 60e3);
+    setupUpdates(); startExtras(); setInterval(async () => { try { const was = app.lic && app.lic.state; await loadLicense(); if (was !== app.lic.state && needsGate()) { await licenseGate(); await refreshShell(); } } catch { /* ignore */ } }, 30 * 60e3);
   } catch (e) { console.error(e); $('main').replaceChildren(h('div', { class: 'alert er', role: 'alert' }, `تعذّر تشغيل التطبيق: ${e.message}`)); }
 })();
 

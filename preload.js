@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 // جسر آمن بين الصفحة وبرنامج ويندوز: حفظ التقارير كملف PDF
 contextBridge.exposeInMainWorld('nurseryDesktop', {
   isDesktop: true,
+  copyImage: (d) => ipcRenderer.invoke('copy-image', d),
+  saveImages: (f) => ipcRenderer.invoke('save-images', f),
   savePdf: (opts) => ipcRenderer.invoke('save-pdf', opts),
   getInfo: () => ipcRenderer.invoke('app-info'),
   deviceInfo: () => ipcRenderer.invoke('device-info'),
